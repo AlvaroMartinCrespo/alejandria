@@ -231,10 +231,10 @@ export default function AnimeDetailPage() {
           <span>Tu puntuación</span>
           <div>
             {RATING_VALUES.map((rating) => (
-              <button key={rating} disabled={!editing} className={(current.rating ?? 0) >= rating ? "selected" : ""} onClick={() => void save({ rating })} aria-label={`${rating} estrellas`}>★</button>
+              <button key={rating} disabled={!editing} className={(current.rating ?? 0) >= rating ? "selected" : ""} onClick={() => void save({ rating: current.rating === rating ? null : rating })} aria-label={`${rating} estrellas`}>★</button>
             ))}
             {current.rating !== null && (
-              <button disabled={!editing} className="rating-clear" onClick={() => void save({ rating: null })} aria-label="Quitar puntuación">×</button>
+              <button disabled={!editing} className="rating-clear" onClick={() => void save({ rating: null })} aria-label="Quitar puntuación" title="Quitar puntuación">×</button>
             )}
           </div>
         </div>

@@ -3003,6 +3003,21 @@ textarea::placeholder {
   color: var(--gold);
 }
 
+/* Botón discreto para quitar la nota: casi invisible hasta pasar el ratón. */
+.rating-fact button.rating-clear {
+  margin-left: 6px;
+  color: var(--star-off);
+  font-size: 15px;
+  opacity: 0.45;
+  transition: opacity 0.15s ease, color 0.15s ease;
+}
+
+.rating-fact button.rating-clear:hover:not(:disabled),
+.rating-fact button.rating-clear:focus-visible {
+  color: inherit;
+  opacity: 1;
+}
+
 .detail-columns {
   display: grid;
   grid-template-columns: 1.2fr 1fr;
