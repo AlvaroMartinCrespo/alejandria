@@ -5,6 +5,7 @@ import { FolderInput, GripVertical } from "lucide-react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { BookCover } from "@/components/book-cover";
+import { BotyTag } from "@/components/boty-badge";
 import { Hanko } from "@/components/hanko";
 import { useLibrary } from "@/components/library-provider";
 import { STATUS_LABELS } from "@/lib/book-utils";
@@ -58,6 +59,7 @@ export function BookRow({
           {book.pageCount && <span>{book.pageCount} págs.</span>}
           {book.rating !== null && <span className="rating">★ {book.rating}</span>}
         </div>
+        {book.botyYear && <BotyTag year={book.botyYear} />}
       </div>
       <button
         className={`favorite-button${book.favorite ? " active" : ""}`}

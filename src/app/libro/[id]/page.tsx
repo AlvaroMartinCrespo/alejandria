@@ -3,12 +3,15 @@
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { BookCover } from "@/components/book-cover";
+import { BotyBadge } from "@/components/boty-badge";
 import { Hanko } from "@/components/hanko";
 import { useLibrary } from "@/components/library-provider";
 import { LibrarySkeleton } from "@/components/library-skeleton";
 import { SaveIndicator, useAutosave, useSaveStatus, type SaveStatus } from "@/components/save-status";
 import { STATUS_LABELS } from "@/lib/book-utils";
+import { BOTY_DENIED_MESSAGES, BOTY_LABEL, botyOfYear, canCrown, canUncrown, isBotyWindowOpen } from "@/lib/boty";
 import { toneStyle, useCoverTone } from "@/lib/cover-tone";
+import { todayInZone } from "@/lib/reading-activity";
 import { RATING_VALUES } from "@/lib/rating";
 import { MONTH_NAMES } from "@/lib/recap";
 import type { BookStatus } from "@/types/book";
@@ -16,7 +19,7 @@ import type { BookStatus } from "@/types/book";
 export default function BookDetailPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const { books, editing, loading, updateBook, setStatus, toggleFavorite, removeBook } = useLibrary();
+  const { books, editing, loading, updateBook, setStatus, toggleFavorite, setBookOfTheYear, removeBook } = useLibrary();
   const status = useSaveStatus();
   const book = books.find((item) => item.$id === id);
   const { tone, onTone } = useCoverTone(book?.coverUrl ?? null);
@@ -40,6 +43,26 @@ export default function BookDetailPage() {
     return status.track("status", () => setStatus(book!.$id, next));
   }
 
+  // Libro del año: solo en diciembre y solo para un libro leído ese mismo año.
+  const today = todayInZone(Intl.DateTimeFormat().resolvedOptions().timeZone);
+  const crownedYear = book.botyYear;
+  const verdict = canCrown(book, today);
+  const botyHint = crownedYear
+    ? (canUncrown(crownedYear, today) ? "" : BOTY_DENIED_MESSAGES[isBotyWindowOpen(today) ? "locked-year" : "closed"])
+    : (verdict.ok ? "" : BOTY_DENIED_MESSAGES[verdict.reason]);
+
+  async function toggleBoty() {
+    if (crownedYear) {
+      await status.track("boty", () => setBookOfTheYear(book!.$id, null));
+      return;
+    }
+    if (!verdict.ok) return;
+    const other = botyOfYear(books, verdict.year);
+    if (other && other.$id !== book!.$id
+      && !window.confirm(`Ya hay un libro del año ${verdict.year}: «${other.title}». ¿Sustituirlo por «${book!.title}»?`)) return;
+    await status.track("boty", () => setBookOfTheYear(book!.$id, verdict.year));
+  }
+
   return (
     <div className="book-page" data-tone={tone ? "ready" : undefined} style={toneStyle(tone)}>
       <div className="book-ambient" aria-hidden="true" />
@@ -52,6 +75,7 @@ export default function BookDetailPage() {
               ? <Hanko kind="read" size="lg" animate />
               : <span className={`status-chip ${book.status}`}>{STATUS_LABELS[book.status]}</span>}
             {book.favorite && <Hanko kind="favorite" size="lg" animate />}
+            {crownedYear && <BotyBadge size="lg" animate label={`${BOTY_LABEL} ${crownedYear}`} />}
           </div>
           <h1>{book.title}</h1>
           <label className="author-editor">
@@ -75,6 +99,18 @@ export default function BookDetailPage() {
               <span className="favorite-seal" aria-hidden="true"><Hanko kind="favorite" size="sm" label="" /></span>{book.favorite ? "Quitar favorito" : "Favorito"}
             </button>
             <SaveIndicator state={status.stateOf("favorite")} />
+            {book.status === "read" && (
+              <button
+                className={`button secondary compact boty-toggle${crownedYear ? " active" : ""}`}
+                disabled={!editing || Boolean(botyHint)}
+                title={botyHint || (crownedYear ? `Quitar el libro del año ${crownedYear}` : `Coronar como libro del año ${verdict.ok ? verdict.year : ""}`)}
+                aria-pressed={Boolean(crownedYear)}
+                onClick={() => void toggleBoty()}
+              >
+                <BotyBadge size="xs" label="" />{crownedYear ? "Quitar libro del año" : BOTY_LABEL}
+              </button>
+            )}
+            <SaveIndicator state={status.stateOf("boty")} />
             <SaveIndicator state={status.stateOf("status")} />
           </div>
         </div>

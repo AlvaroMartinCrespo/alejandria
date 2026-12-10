@@ -1,3 +1,4 @@
+import { reconcileBoty } from "@/lib/boty";
 import type { Book, BookStatus, GoogleBookResult } from "@/types/book";
 
 export const STATUS_LABELS: Record<BookStatus, string> = {
@@ -20,7 +21,7 @@ export function normalizeBook(value: BookInput): Book {
     ? Math.round(value.currentPage / value.pageCount * 100)
     : 0;
 
-  return {
+  return reconcileBoty({
     $id: value.$id,
     googleBooksId: value.googleBooksId ?? "",
     title: value.title,
@@ -39,9 +40,10 @@ export function normalizeBook(value: BookInput): Book {
     addedAt: value.addedAt ?? new Date().toISOString(),
     progress: Math.max(0, Math.min(100, value.progress ?? legacyProgress)),
     notes: value.notes ?? "",
+    botyYear: value.botyYear ?? null,
     ...(value.createdAt ? { createdAt: value.createdAt } : {}),
     ...(value.updatedAt ? { updatedAt: value.updatedAt } : {}),
-  };
+  });
 }
 
 export function googleResultToBook(result: GoogleBookResult, id: string): Book {

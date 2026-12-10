@@ -16,7 +16,7 @@ const book = (o = {}) => ({
   $id: "b1", googleBooksId: "g1", title: "Libro", authors: ["A", "B"], coverUrl: "https://x/c.jpg",
   publishedYear: 1999, pageCount: 320, synopsis: "sin", status: "read", favorite: true, order: 7,
   collectionId: null, rating: 9, finishedYear: 2025, finishedMonth: 3, addedAt: "2024-01-01T00:00:00.000Z",
-  progress: 100, notes: "nota", createdAt: "2024-01-01T00:00:00.000Z", updatedAt: "2025-03-02T10:00:00.000Z", ...o,
+  progress: 100, notes: "nota", botyYear: null, createdAt: "2024-01-01T00:00:00.000Z", updatedAt: "2025-03-02T10:00:00.000Z", ...o,
 });
 const anime = (o = {}) => ({
   $id: "a1", sourceId: "jikan:1", title: "Anime", titleJapanese: "アニメ", coverUrl: null, releaseYear: 2010,

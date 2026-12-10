@@ -12,7 +12,7 @@ async function test(name, fn) { await fn(); n += 1; console.log(`ok  ${name}`); 
 const book = (o = {}) => ({
   $id: "b1", googleBooksId: "g1", title: "Libro", authors: ["A"], coverUrl: null, publishedYear: 1999, pageCount: 320,
   synopsis: "", status: "read", favorite: false, order: 1, collectionId: null, rating: 9, finishedYear: 2025, finishedMonth: 3,
-  addedAt: "2024-01-01T00:00:00.000Z", progress: 100, notes: "nota", ...o,
+  addedAt: "2024-01-01T00:00:00.000Z", progress: 100, notes: "nota", botyYear: null, ...o,
 });
 const source = (o = {}) => ({
   books: [book(), book({ $id: "b2", googleBooksId: "g2" })],

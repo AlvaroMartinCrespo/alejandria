@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import { useAnime } from "@/components/anime-provider";
+import { BotyBadge } from "@/components/boty-badge";
 import { useLibrary } from "@/components/library-provider";
 import { LibrarySkeleton } from "@/components/library-skeleton";
 import { ANIME_STATUS_LABELS, animeEpisodesWatched } from "@/lib/anime-utils";
 import { STATUS_LABELS } from "@/lib/book-utils";
+import { BOTY_LABEL } from "@/lib/boty";
 import { MAX_RATING } from "@/lib/rating";
 import { MONTH_SHORT, computeRecap, formatHours, groupByYear, plural } from "@/lib/recap";
 import { habitInsights } from "@/lib/recap-insights";
@@ -63,6 +65,7 @@ function BookRow({ book, mode }: { book: Book; mode: string }) {
       <strong>
         {book.favorite && <b className="print-fav" aria-label="Favorito">★</b>}
         {book.title}
+        {book.botyYear && <span className="print-boty"><BotyBadge size="xs" label="" />{BOTY_LABEL} {book.botyYear}</span>}
         {mode === "reading" && <i className="print-progress" aria-hidden="true"><u style={{ width: `${book.progress}%` }} /></i>}
         {note && <em>{note}</em>}
       </strong>

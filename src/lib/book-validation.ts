@@ -1,3 +1,4 @@
+import { validBotyYear } from "@/lib/boty";
 import { MAX_RATING } from "@/lib/rating";
 import type { Book, BookStatus, Collection, GoogleBookResult } from "@/types/book";
 
@@ -99,6 +100,7 @@ export function parseBookChanges(value: unknown): Partial<Omit<Book, "$id" | "go
   if ("finishedMonth" in input) changes.finishedMonth = optionalInteger(input.finishedMonth, 1, 12);
   if ("progress" in input) changes.progress = optionalInteger(input.progress, 0, 100) ?? 0;
   if ("notes" in input) changes.notes = text(input.notes, 50000);
+  if ("botyYear" in input) changes.botyYear = optionalInteger(input.botyYear, 1900, 2100);
 
   return changes;
 }
@@ -123,6 +125,7 @@ function backupBook(value: unknown): Book {
   const addedAt = addedAtValue && !Number.isNaN(Date.parse(addedAtValue))
     ? new Date(addedAtValue).toISOString()
     : new Date().toISOString();
+  const finishedYear = optionalInteger(input.finishedYear ?? input.finished_year, 1900, 2100);
   const pageCount = optionalInteger(input.pageCount ?? input.page_count, 0, 100000);
   const currentPage = optionalInteger(input.currentPage ?? input.current_page, 0, 100000);
   const legacyProgress = pageCount && currentPage
@@ -143,11 +146,13 @@ function backupBook(value: unknown): Book {
     order: optionalInteger(input.order ?? input.sort_order),
     collectionId: optionalCollectionId(input.collectionId ?? input.collection_id),
     rating: optionalInteger(input.rating, 0, MAX_RATING),
-    finishedYear: optionalInteger(input.finishedYear ?? input.finished_year, 1900, 2100),
+    finishedYear,
     finishedMonth: optionalInteger(input.finishedMonth ?? input.finished_month, 1, 12),
     addedAt,
     progress: optionalInteger(input.progress, 0, 100) ?? legacyProgress,
     notes: text(input.notes, 50000),
+    // Libro del año: solo cuenta si el libro está leído y terminado ese mismo año.
+    botyYear: validBotyYear(optionalInteger(input.botyYear ?? input.boty_year, 1900, 2100), rawStatus as BookStatus, finishedYear),
   };
 }
 
@@ -171,6 +176,13 @@ export function parseBookBackup(value: unknown): { books: Book[]; collections: C
   for (const item of candidate) {
     const book = backupBook(item);
     unique.set(book.googleBooksId || book.$id, book);
+  }
+  // Un único libro del año por año: si una copia trae varios, se queda el primero.
+  const crownedYears = new Set<number>();
+  for (const [key, book] of unique) {
+    if (!book.botyYear) continue;
+    if (crownedYears.has(book.botyYear)) unique.set(key, { ...book, botyYear: null });
+    else crownedYears.add(book.botyYear);
   }
   if (!unique.size && !hasAnime) throw new Error("No se encontraron libros en el archivo.");
 

@@ -27,6 +27,12 @@ export interface Book {
   addedAt: string; // ISO date
   progress: number; // porcentaje leído, de 0 a 100
   notes?: string; // notas personales opcionales
+  /**
+   * Año en que este libro es el «libro del año» (BOTY), o null. Sin columna propia: en la base de
+   * datos viaja como primera línea de `notes` (ver `src/lib/boty.ts`). Solo es válido si el libro está
+   * leído y `finishedYear` coincide; si no, se pierde automáticamente.
+   */
+  botyYear: number | null;
   /** Marcas de tiempo de la base de datos (ISO). Solo informativas: se exportan pero no se restauran. */
   createdAt?: string;
   updatedAt?: string;

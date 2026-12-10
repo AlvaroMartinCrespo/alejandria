@@ -1,4 +1,5 @@
 import type { Anime } from "@/types/anime";
+import { splitBotyNotes } from "@/lib/boty";
 import type { Book, Collection } from "@/types/book";
 
 /**
@@ -67,6 +68,9 @@ export type AnimeRow = {
 };
 
 export function fromBookRow(row: BookRow): Book {
+  // El libro del año viaja como primera línea de `notes` (sin columna propia). Los eventos de
+  // Realtime pueden omitir `notes` (TOAST): sin notas no se toca ni `notes` ni `botyYear`.
+  const split = typeof row.notes === "string" ? splitBotyNotes(row.notes) : null;
   return {
     $id: row.id,
     googleBooksId: row.google_books_id,
@@ -85,10 +89,11 @@ export function fromBookRow(row: BookRow): Book {
     finishedMonth: row.finished_month,
     addedAt: row.added_at,
     progress: row.progress,
-    notes: row.notes,
+    notes: split ? split.notes : row.notes,
+    ...(split ? { botyYear: split.year } : {}),
     ...(row.created_at ? { createdAt: row.created_at } : {}),
     ...(row.updated_at ? { updatedAt: row.updated_at } : {}),
-  };
+  } as Book;
 }
 
 export function fromCollectionRow(row: CollectionRow): Collection {

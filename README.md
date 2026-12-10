@@ -22,6 +22,7 @@ Ideal para quien busca una alternativa **self-hosted** y minimalista a apps como
 - 📊 **Estadísticas de lectura**: totales, páginas leídas, autor más leído, media de valoraciones y gráfico anual.
 - 📺 **Sección de Anime** (`/anime`, `/anime/[id]`, `/anime/estadisticas`): búsqueda con Jikan (respaldo AniList), temporada y capítulo escritos a mano, estados (Viendo, Pendiente, En pausa, Visto, Abandonado), orden manual, estadísticas y frase japonesa del día.
 - 💾 **Exportación e importación**: backup completo en JSON (v5: libros, carpetas, anime, historial y días marcados; acepta v1-v4) y vista imprimible en PDF con libros y anime.
+- 🏵️ **Libro del año (BOTY)**: pestaña **BOTY** en Estadísticas con un desplegable por año y el puesto de honor (insignia, portada, título, autor, nota y mes de lectura). En diciembre se elige entre los libros leídos ese año, desde la pestaña o desde la ficha del libro (botón junto a «Favorito»). Solo uno por año, solo en diciembre y solo para libros leídos ese año; los años anteriores quedan bloqueados y la insignia se pierde sola si el libro deja de estar leído o cambia de año. Sin migración: ver abajo.
 - ✉️ **Copia de seguridad por correo**: cada 7 días (cron de Vercel + Resend) se envía el JSON completo; también se puede enviar al momento desde Estadísticas con «Enviar copia ahora». Cada intento queda en `backup_log`. Ver `DEPLOYMENT.md`.
 - 🎲 **Modo "Sorpréndeme"** para elegir tu próxima lectura al azar.
 - 📱 **PWA instalable**, con funcionamiento offline gracias a un modo local automático cuando Supabase no está configurado.
@@ -124,9 +125,18 @@ El estado detallado por fases (modelo de datos, diseño, reordenación drag & dr
 
 ---
 
+## Libro del año (BOTY)
+
+- **Sin campo nuevo en la base de datos.** El año coronado se guarda como primera línea `[[boty:AAAA]]` de la columna `notes` (`src/lib/boty.ts`). La aplicación nunca la ve: `fromBookRow` la separa y los libros llevan `botyYear` con las notas limpias; `toRow` / `updateBook` la vuelven a unir. Para localizarlos basta una consulta `notes like '[[boty:2026]]%'`.
+- **Reglas** (en `lib/boty.ts`, aplicadas en cliente y servidor): un libro por año; conceder, cambiar o retirar solo en diciembre (zona horaria `ALEJANDRIA_TIMEZONE`, por defecto Europe/Madrid) y solo a libros leídos ese mismo año. La ruta `PATCH /api/books/[id]` responde 403 si se incumplen.
+- **Copias**: el JSON exporta e importa `botyYear`. Al restaurar, el libro del año de la copia sustituye al que hubiera ese año; una copia anterior a esta función no quita la insignia de los libros que ya la tienen. Si una copia trae varios libros con el mismo año, se queda el primero.
+- **Insignia** (`src/components/boty-badge.tsx`): crisantemo imperial (菊花紋章) dorado y sin fondo, 16 pétalos al frente y 16 detrás, tamaños `xs`–`xl`. `BotyTag` es la etiqueta pequeña de filas, tarjetas de estadísticas y vista de impresión.
+- Pruebas: `scripts/test-boty.mjs` (incluida en `npm test`).
+
 ## Identidad visual
 
 - **Tipografía** (`src/lib/fonts.ts`, `next/font/google`, auto-alojada en el build): Fraunces (serif), Instrument Sans (interfaz), IBM Plex Mono (metadatos: páginas, años, etiquetas de la ficha) y Noto Serif JP (japonés y sellos). Las pilas están en `:root` de `globals.css` (`--serif`, `--sans`, `--mono`, `--jp`).
+- **Insignia del libro del año** (`src/components/boty-badge.tsx`): crisantemo imperial dorado; colores en `--boty*` de `globals.css`.
 - **Sellos hanko** (`src/components/hanko.tsx`): «Leído» (読了, cuadrado) y «Favorito» (好, redondo), en SVG con un filtro que imita la tinta estampada.
 - **Color por portada** (`src/lib/cover-tone.ts`): el color dominante de la portada llega como `--book-color` a la ficha, a «Leyendo ahora» y a las barras de progreso. Sin dependencias; solo funciona con imágenes servidas por `next/image` (mismo origen).
 - **Accesibilidad**: `--muted` y `--subtle` cumplen 4,5:1 (AA) sobre todas las superficies oscuras; el texto más pequeño es de 10 px; las animaciones nuevas respetan `prefers-reduced-motion`.

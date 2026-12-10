@@ -1,6 +1,9 @@
 // Pruebas del mapeo fila → objeto (compartido entre servidor y navegador).
 // Uso: node scripts/test-row-mappers.mjs
 import assert from "node:assert/strict";
+import { register } from "node:module";
+
+register("./alias-loader.mjs", import.meta.url);
 
 const { fromBookRow, fromCollectionRow, fromAnimeRow } = await import("../src/lib/row-mappers.ts");
 

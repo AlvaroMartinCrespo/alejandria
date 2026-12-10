@@ -9,6 +9,8 @@ import { LibraryAuthors } from "@/components/library-authors";
 import { LibraryRecap } from "@/components/library-recap";
 import { ReadingCalendar } from "@/components/reading-calendar";
 import { BackupEmail } from "@/components/backup-email";
+import { BotyPanel } from "@/components/boty-panel";
+import { BotyTag } from "@/components/boty-badge";
 import { BookCover } from "@/components/book-cover";
 import { YearFold, useFoldState } from "@/components/year-fold";
 import { useAnime } from "@/components/anime-provider";
@@ -21,7 +23,7 @@ import { MAX_RATING, RATING_VALUES_DESC } from "@/lib/rating";
 import { MONTH_NAMES, MONTH_SHORT, countByMonth, groupByYear, plural } from "@/lib/recap";
 import type { Book } from "@/types/book";
 
-type Tab = "resumen" | "calendario" | "recap" | "autores" | "favoritos" | "valoraciones";
+type Tab = "resumen" | "calendario" | "recap" | "autores" | "favoritos" | "valoraciones" | "boty";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "resumen", label: "Resumen" },
@@ -30,6 +32,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "autores", label: "Autores" },
   { id: "favoritos", label: "Favoritos" },
   { id: "valoraciones", label: "Valoraciones" },
+  { id: "boty", label: "BOTY" },
 ];
 
 const FAVORITES_FOLD_KEY = "alejandria-open-favorite-years-v1";
@@ -55,6 +58,7 @@ function BookSummaryCard({ book, variant = "favorite" }: { book: Book; variant?:
           {variant === "favorite" && book.rating !== null && <span className="rating" aria-label={`${book.rating} de ${MAX_RATING} estrellas`}>★ {book.rating}/{MAX_RATING}</span>}
           {book.pageCount && <span>{book.pageCount} págs.</span>}
         </div>
+        {book.botyYear && <BotyTag year={book.botyYear} />}
       </div>
     </article>
   );
@@ -362,6 +366,8 @@ function Statistics() {
           ) : <div className="big-empty compact"><p>Cuando puntúes tus lecturas, se agruparán aquí por año.</p></div>}
         </section>
       )}
+
+      {tab === "boty" && <BotyPanel />}
 
       <section className="backup-note"><div><h2>Tu biblioteca, siempre tuya</h2><p>JSON conserva o restaura todos los datos. PDF abre la vista de impresión para guardar un listado legible.</p></div><span>Una copia cuando tú quieras</span></section>
       <BackupEmail editing={editing} />

@@ -25,6 +25,11 @@
   --acid: #b8f34a;
   --coral: #ff735d;
   --gold: #e9bb58;
+  /* Insignia «libro del año» (crisantemo imperial dorado) */
+  --boty-light: #f6dc8a;
+  --boty: #e0b043;
+  --boty-deep: #b07d1c;
+  --boty-edge: #6f4c0c;
   --page-width: 1180px;
   --nav-mobile-h: calc(88px + env(safe-area-inset-bottom, 0px));
   --glass-background: rgba(23, 28, 27, .94);
@@ -6031,4 +6036,229 @@ svg.lucide:not([stroke-width="3"]) {
 
 @media print {
   .cosmic-atmosphere, .cosmic-depth { display: none; }
+}
+
+
+/* ===== Libro del año (BOTY): crisantemo imperial dorado ===== */
+
+.boty-badge {
+  --boty-size: 40px;
+  display: inline-block;
+  flex: none;
+  width: var(--boty-size);
+  height: var(--boty-size);
+  overflow: visible;
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--boty) 35%, transparent));
+}
+
+.boty-badge[data-size="xs"] { --boty-size: 16px; filter: none; }
+.boty-badge[data-size="sm"] { --boty-size: 28px; }
+.boty-badge[data-size="md"] { --boty-size: 40px; }
+.boty-badge[data-size="lg"] { --boty-size: 58px; }
+.boty-badge[data-size="xl"] { --boty-size: 120px; filter: drop-shadow(0 0 14px color-mix(in srgb, var(--boty) 40%, transparent)); }
+
+/* Etiqueta pequeña: filas de libros, tarjetas de estadísticas e impresión */
+.boty-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  color: var(--boty-light);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.boty-toggle {
+  gap: 7px;
+}
+
+.boty-toggle.active {
+  color: var(--ink);
+  border-color: color-mix(in srgb, var(--boty) 60%, transparent);
+}
+
+.boty-toggle:not(:disabled):hover {
+  border-color: color-mix(in srgb, var(--boty) 60%, transparent);
+}
+
+.boty-toggle:disabled .boty-badge {
+  opacity: .5;
+}
+
+/* Puesto de honor */
+.boty-year {
+  display: grid;
+  gap: 18px;
+  padding: 22px;
+}
+
+.boty-honor {
+  display: grid;
+  grid-template-columns: auto 110px minmax(0, 1fr);
+  align-items: center;
+  gap: 24px;
+  padding: 22px 26px;
+  border: 1px solid color-mix(in srgb, var(--boty) 45%, var(--line));
+  background:
+    radial-gradient(120% 140% at 0% 50%, color-mix(in srgb, var(--boty) 14%, transparent), transparent 62%),
+    var(--panel);
+}
+
+.boty-honor-badge {
+  display: grid;
+  place-items: center;
+}
+
+.boty-honor-cover {
+  display: block;
+  width: 110px;
+}
+
+.boty-honor-copy {
+  min-width: 0;
+}
+
+.boty-honor-copy .eyebrow {
+  color: var(--boty-light);
+}
+
+.boty-honor-copy h3 {
+  margin: 6px 0 4px;
+  font-family: var(--serif);
+  font-size: 28px;
+  font-weight: 400;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.boty-honor-author {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.boty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.boty-lock {
+  margin: 0;
+}
+
+.boty-chooser {
+  display: grid;
+  gap: 12px;
+}
+
+.boty-chooser-title {
+  margin: 0;
+  color: var(--boty-light);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.year-fold .book-row.boty-candidate {
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+}
+
+.boty-candidate .button {
+  gap: 7px;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .boty-badge[data-crown] {
+    animation: boty-crown .7s cubic-bezier(.2, .9, .3, 1.2) both;
+  }
+
+  @keyframes boty-crown {
+    0% { opacity: 0; transform: scale(.6) rotate(-22deg); }
+    60% { opacity: 1; }
+    100% { opacity: 1; transform: scale(1) rotate(0); }
+  }
+}
+
+@media (max-width: 680px) {
+  .boty-year {
+    padding: 16px;
+  }
+
+  .boty-honor {
+    grid-template-columns: 84px minmax(0, 1fr);
+    gap: 16px;
+    padding: 18px;
+  }
+
+  .boty-honor-badge {
+    grid-column: 1 / -1;
+    justify-self: center;
+  }
+
+  .boty-honor-cover {
+    width: 84px;
+  }
+
+  .boty-honor-copy h3 {
+    font-size: 22px;
+  }
+
+  .boty-badge[data-size="xl"] {
+    --boty-size: 96px;
+  }
+
+  .year-fold .book-row.boty-candidate {
+    grid-template-columns: 52px minmax(0, 1fr);
+  }
+
+  .boty-candidate .button {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}
+
+/* Vista de impresión */
+.print-boty {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: 8px;
+  color: var(--boty-deep);
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+@media print {
+  .boty-badge,
+  .boty-badge[data-size="xl"] {
+    filter: none;
+  }
+
+  .boty-tag,
+  .print-boty {
+    color: #7a5410;
+  }
+
+  .boty-honor {
+    break-inside: avoid;
+    background: #fff;
+  }
+
+  /* Los colores dorados deben imprimirse aunque el navegador ahorre tinta */
+  .boty-badge {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
 }

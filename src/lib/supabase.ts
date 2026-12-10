@@ -3,6 +3,7 @@ import "server-only";
 import type { ReadingEvent, ReadingLogEntry } from "@/types/activity";
 import type { Anime } from "@/types/anime";
 import type { Book, Collection, GoogleBookResult } from "@/types/book";
+import { botyMarker, joinBotyNotes, splitBotyNotes, validBotyYear } from "@/lib/boty";
 import {
   fromAnimeRow,
   fromBookRow,
@@ -89,7 +90,8 @@ export function toRow(book: Book): BookRow {
     finished_month: book.finishedMonth,
     added_at: book.addedAt,
     progress: book.progress,
-    notes: book.notes ?? "",
+    // El libro del año viaja como primera línea de `notes` (sin columna nueva; ver `lib/boty.ts`).
+    notes: joinBotyNotes(book.notes ?? "", validBotyYear(book.botyYear, book.status, book.finishedYear)),
   };
 }
 
@@ -120,6 +122,7 @@ export async function createBook(result: GoogleBookResult) {
     addedAt: new Date().toISOString(),
     progress: 0,
     notes: "",
+    botyYear: null,
   };
   const rows = await request<BookRow[]>(`books?select=${BOOK_COLUMNS}`, {
     method: "POST",
@@ -127,6 +130,26 @@ export async function createBook(result: GoogleBookResult) {
     body: JSON.stringify(toRow(book)),
   });
   return fromBookRow(rows[0]);
+}
+
+/**
+ * Quita el libro del año de `year` a todos los libros salvo `exceptId` (un único libro por año).
+ * Solo toca la primera línea de `notes`; el resto de la nota queda igual.
+ */
+async function clearBotyYear(year: number, exceptId: string | null) {
+  const marked = await request<Array<Pick<BookRow, "id" | "notes">>>(
+    `books?select=id,notes&notes=like.${encodeURIComponent(`${botyMarker(year)}*`)}`,
+  );
+  for (const row of marked) {
+    if (row.id === exceptId) continue;
+    const { notes, year: found } = splitBotyNotes(row.notes);
+    if (found !== year) continue;
+    await request<void>(`books?id=eq.${encodeURIComponent(row.id)}`, {
+      method: "PATCH",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({ notes }),
+    });
+  }
 }
 
 export async function updateBook(
@@ -148,11 +171,36 @@ export async function updateBook(
     finishedYear: "finished_year",
     finishedMonth: "finished_month",
     progress: "progress",
-    notes: "notes",
   };
-  const row = Object.fromEntries(
-    Object.entries(changes).map(([key, value]) => [fieldNames[key], value]),
+  // `notes` y `botyYear` comparten columna: se resuelven aparte (ver abajo).
+  const { notes: newNotes, botyYear: newBotyYear, ...plain } = changes;
+  const row: Record<string, unknown> = Object.fromEntries(
+    Object.entries(plain).map(([key, value]) => [fieldNames[key], value]),
   );
+
+  const touchesBoty = "botyYear" in changes;
+  const touchesNotes = "notes" in changes;
+  if (touchesBoty || touchesNotes || "status" in changes || "finishedYear" in changes) {
+    const current = (await request<Array<Pick<BookRow, "status" | "finished_year" | "notes">>>(
+      `books?id=eq.${encodeURIComponent(id)}&select=status,finished_year,notes&limit=1`,
+    ))[0];
+    if (!current) throw new Error("El libro no existe");
+    const stored = splitBotyNotes(current.notes);
+    const status = changes.status ?? current.status;
+    const finishedYear = "finishedYear" in changes ? changes.finishedYear ?? null : current.finished_year;
+    // Si el libro deja de estar leído o cambia de año, la insignia se pierde sola.
+    const year = validBotyYear(touchesBoty ? newBotyYear ?? null : stored.year, status, finishedYear);
+    const nextNotes = joinBotyNotes(touchesNotes ? newNotes ?? "" : stored.notes, year);
+    if (nextNotes !== current.notes) row.notes = nextNotes;
+    // Un único libro por año: coronar a este se lo quita a cualquier otro de ese año.
+    if (touchesBoty && year) await clearBotyYear(year, id);
+  }
+
+  if (!Object.keys(row).length) {
+    const rows = await request<BookRow[]>(`books?id=eq.${encodeURIComponent(id)}&select=${BOOK_COLUMNS}`);
+    if (!rows[0]) throw new Error("El libro no existe");
+    return fromBookRow(rows[0]);
+  }
   const rows = await request<BookRow[]>(
     `books?id=eq.${encodeURIComponent(id)}&select=${BOOK_COLUMNS}`,
     {
@@ -241,9 +289,24 @@ export async function importBooks(incoming: Book[], incomingCollections: Collect
       .filter((book) => book.googleBooksId)
       .map((book) => [book.googleBooksId, book]),
   );
-  const prepared = incoming.map((book) => {
-    const match = byId.get(book.$id) || byGoogleId.get(book.googleBooksId);
-    return toRow(match ? { ...book, $id: match.$id } : book);
+  // Libro del año: el de la copia sustituye al que hubiera ese año. Si la copia no trae insignia
+  // para un libro que ya existe (p. ej. una copia anterior a esta función), conserva la suya.
+  const matched = incoming.map((book) => ({
+    book,
+    match: byId.get(book.$id) || byGoogleId.get(book.googleBooksId),
+  }));
+  const crowned = new Map<number, string>(); // año → id final del libro coronado en la copia
+  for (const { book, match } of matched) {
+    const year = validBotyYear(book.botyYear, book.status, book.finishedYear);
+    if (year) crowned.set(year, match ? match.$id : book.$id);
+  }
+  const prepared = matched.map(({ book, match }) => {
+    let botyYear = validBotyYear(book.botyYear, book.status, book.finishedYear);
+    if (!botyYear && match) {
+      const kept = validBotyYear(match.botyYear, book.status, book.finishedYear);
+      if (kept && !crowned.has(kept)) botyYear = kept;
+    }
+    return toRow({ ...book, $id: match ? match.$id : book.$id, botyYear });
   });
 
   for (let offset = 0; offset < prepared.length; offset += 500) {
@@ -253,6 +316,7 @@ export async function importBooks(incoming: Book[], incomingCollections: Collect
       body: JSON.stringify(prepared.slice(offset, offset + 500)),
     });
   }
+  for (const [year, id] of crowned) await clearBotyYear(year, id);
 
   return prepared.length;
 }
@@ -492,6 +556,16 @@ export async function getBookState(id: string) {
     `books?id=eq.${encodeURIComponent(id)}&select=status,progress&limit=1`,
   );
   return rows[0] ?? null;
+}
+
+/** Estado del libro necesario para decidir si puede coronarse o retirarse el libro del año. */
+export async function getBotyState(id: string) {
+  const rows = await request<Array<Pick<BookRow, "status" | "finished_year" | "notes">>>(
+    `books?id=eq.${encodeURIComponent(id)}&select=status,finished_year,notes&limit=1`,
+  );
+  const row = rows[0];
+  if (!row) return null;
+  return { status: row.status, finishedYear: row.finished_year, year: splitBotyNotes(row.notes).year };
 }
 
 /** Inserta o fusiona la actividad de un libro en un día (función SQL `log_reading_activity`). */

@@ -13,6 +13,7 @@ import {
 import { parseActivityBackup, parseMarksBackup } from "@/lib/activity-validation";
 import { googleResultToBook, normalizeBook } from "@/lib/book-utils";
 import { parseBookBackup } from "@/lib/book-validation";
+import { BOTY_DENIED_MESSAGES, applyBoty, canCrown, canUncrown, isBotyWindowOpen, mergeRestoredBooks, reconcileBoty } from "@/lib/boty";
 import { applyIncoming, describeChange, todayInZone } from "@/lib/reading-activity";
 import { applyChanges, sameContent, type ChangeEvent } from "@/lib/realtime-events";
 import { fromBookRow, fromCollectionRow, type BookRow, type CollectionRow } from "@/lib/row-mappers";
@@ -63,6 +64,11 @@ interface LibraryContextValue {
   updateBook: (id: string, changes: BookChanges) => Promise<void>;
   setStatus: (id: string, status: BookStatus) => Promise<void>;
   toggleFavorite: (id: string) => Promise<void>;
+  /**
+   * Corona (`year`) o retira (`null`) el libro del año. Solo en diciembre y solo para libros leídos ese
+   * mismo año; el libro que lo tuviera ese año lo pierde (un único libro por año).
+   */
+  setBookOfTheYear: (id: string, year: number | null) => Promise<void>;
   removeBook: (id: string) => Promise<void>;
   createCollection: (name: string) => Promise<void>;
   renameCollection: (id: string, name: string) => Promise<void>;
@@ -445,7 +451,8 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     requireEditing();
     const previous = booksRef.current;
     const before = previous.find((book) => book.$id === id);
-    booksRef.current = previous.map((book) => (book.$id === id ? { ...book, ...changes } : book));
+    // Si el libro deja de estar leído o cambia de año, pierde el libro del año (como en el servidor).
+    booksRef.current = previous.map((book) => (book.$id === id ? reconcileBoty({ ...book, ...changes }) : book));
     setBooks(booksRef.current);
 
     // Mismo criterio que el servidor (`describeChange`): en modo local es la única fuente
@@ -490,6 +497,46 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     const book = books.find((item) => item.$id === id);
     if (!book) return;
     await updateBook(id, { favorite: !book.favorite });
+  }
+
+  async function setBookOfTheYear(id: string, year: number | null) {
+    requireEditing();
+    const book = booksRef.current.find((item) => item.$id === id);
+    if (!book) return;
+    const today = todayInZone(Intl.DateTimeFormat().resolvedOptions().timeZone);
+    let denied: string | null = null;
+    if (year === null) {
+      if (book.botyYear && !canUncrown(book.botyYear, today)) {
+        denied = BOTY_DENIED_MESSAGES[isBotyWindowOpen(today) ? "locked-year" : "closed"];
+      }
+    } else {
+      const verdict = canCrown(book, today);
+      if (!verdict.ok) denied = BOTY_DENIED_MESSAGES[verdict.reason];
+      else if (verdict.year !== year) denied = BOTY_DENIED_MESSAGES["other-year"];
+    }
+    if (denied) {
+      showNotice("error", denied);
+      throw new Error(denied);
+    }
+
+    const previous = booksRef.current;
+    booksRef.current = applyBoty(previous, id, year);
+    setBooks(booksRef.current);
+    if (storageMode === "supabase") {
+      const response = await mutate(`/api/books/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ botyYear: year }),
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => null) as { error?: string } | null;
+        booksRef.current = previous;
+        setBooks(previous);
+        showNotice("error", data?.error ?? "No se pudo guardar el libro del año. Se restauró el valor anterior.");
+        throw new Error("No se pudo guardar el libro del año.");
+      }
+    }
+    showNotice("success", year ? `«${book.title}» es el libro del año ${year}.` : "Libro del año retirado.");
   }
 
   async function removeBook(id: string) {
@@ -633,13 +680,8 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     if (!imported.books.length && !imported.collections.length) return;
 
     if (storageMode === "local") {
-      setBooks((current) => {
-        const merged = new Map(
-          current.map((book) => [book.googleBooksId || book.$id, book]),
-        );
-        imported.books.forEach((book) => merged.set(book.googleBooksId || book.$id, book));
-        return Array.from(merged.values());
-      });
+      // El libro del año de la copia sustituye al que hubiera ese año.
+      setBooks((current) => mergeRestoredBooks(current, imported.books));
       setCollections((current) => {
         const merged = new Map(current.map((collection) => [collection.$id, collection]));
         imported.collections.forEach((collection) => merged.set(collection.$id, collection));
@@ -740,6 +782,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
         updateBook,
         setStatus,
         toggleFavorite,
+        setBookOfTheYear,
         removeBook,
         createCollection,
         renameCollection,
