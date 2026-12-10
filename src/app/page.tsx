@@ -4,13 +4,15 @@ import Link from "next/link";
 import { CalendarDays, Check, ChevronDown, FolderPlus, MoreHorizontal, Undo2 } from "lucide-react";
 import { DndContext, DragEndEvent, DragOverlay, PointerSensor, TouchSensor, closestCorners, useDroppable, useSensor, useSensors } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { BookCover } from "@/components/book-cover";
 import { BookRow } from "@/components/book-row";
 import { useLibrary } from "@/components/library-provider";
 import { LibrarySkeleton } from "@/components/library-skeleton";
 import { ProgressEditor } from "@/components/progress-editor";
+import { BOTY_LABEL, botyOfYear, isBotyWindowOpen, parseToday } from "@/lib/boty";
 import { toneStyle, useCoverTone } from "@/lib/cover-tone";
+import { todayInZone } from "@/lib/reading-activity";
 import { getDailyQuote } from "@/lib/quotes";
 import type { Book } from "@/types/book";
 
@@ -21,6 +23,14 @@ export default function Home() {
   const [showNewCollection, setShowNewCollection] = useState(false);
   const [openCollections, setOpenCollections] = useState<Record<string, boolean>>({ unclassified: true });
   const [surpriseId, setSurpriseId] = useState<string | null>(null);
+  // La fecha solo se conoce en el cliente; en el servidor queda vacía (sin desajustes de hidratación).
+  const today = useSyncExternalStore(
+    () => () => undefined,
+    () => todayInZone(Intl.DateTimeFormat().resolvedOptions().timeZone),
+    () => "",
+  );
+  const botyYear = today && isBotyWindowOpen(today) ? parseToday(today).year : null;
+  const botyPending = botyYear !== null && !botyOfYear(books, botyYear);
   const readingList = books.filter((book) => book.status === "reading");
   const toRead = books
     .filter((book) => book.status === "to_read")
@@ -83,6 +93,12 @@ export default function Home() {
           <cite>{quote.author}</cite>
         </blockquote>
       </section>
+
+      {botyPending && (
+        <Link href="/estadisticas?tab=boty" className="boty-open-note">
+          Ya está abierto el {BOTY_LABEL} {botyYear} · elige el tuyo →
+        </Link>
+      )}
 
       <div className="home-reading-header">
         <div className="section-label"><span>Leyendo ahora</span><i /></div>

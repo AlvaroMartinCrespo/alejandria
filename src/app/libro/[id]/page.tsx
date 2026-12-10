@@ -99,17 +99,15 @@ export default function BookDetailPage() {
               <span className="favorite-seal" aria-hidden="true"><Hanko kind="favorite" size="sm" label="" /></span>{book.favorite ? "Quitar favorito" : "Favorito"}
             </button>
             <SaveIndicator state={status.stateOf("favorite")} />
-            {book.status === "read" && (
-              <button
-                className={`button secondary compact boty-toggle${crownedYear ? " active" : ""}`}
-                disabled={!editing || Boolean(botyHint)}
-                title={botyHint || (crownedYear ? `Quitar el libro del año ${crownedYear}` : `Coronar como libro del año ${verdict.ok ? verdict.year : ""}`)}
-                aria-pressed={Boolean(crownedYear)}
-                onClick={() => void toggleBoty()}
-              >
-                <BotyBadge size="xs" label="" />{crownedYear ? "Quitar libro del año" : BOTY_LABEL}
-              </button>
-            )}
+            <button
+              className={`button secondary compact boty-toggle${crownedYear ? " active" : ""}`}
+              disabled={!editing || Boolean(botyHint)}
+              title={botyHint || (crownedYear ? `Quitar el libro del año ${crownedYear}` : `Coronar como libro del año ${verdict.ok ? verdict.year : ""}`)}
+              aria-pressed={Boolean(crownedYear)}
+              onClick={() => void toggleBoty()}
+            >
+              <BotyBadge size="xs" label="" />{crownedYear ? "Quitar libro del año" : BOTY_LABEL}
+            </button>
             <SaveIndicator state={status.stateOf("boty")} />
             <SaveIndicator state={status.stateOf("status")} />
           </div>

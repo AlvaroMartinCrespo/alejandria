@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Lock } from "lucide-react";
 import { useState } from "react";
 import { BotyBadge } from "@/components/boty-badge";
 import { BookCover } from "@/components/book-cover";
@@ -121,9 +122,10 @@ export function BotyPanel() {
   const today = todayInZone(Intl.DateTimeFormat().resolvedOptions().timeZone);
   const { year: currentYear } = parseToday(today);
   const years = new Set(botyYears(books));
-  // En diciembre aparece el año en curso aunque aún no haya elegido, para poder hacerlo.
-  if (isBotyWindowOpen(today)) years.add(currentYear);
+  // El año en curso aparece siempre: abierto en diciembre (para elegir) y con candado el resto del año.
+  years.add(currentYear);
   const sorted = [...years].sort((a, b) => b - a);
+  const windowOpen = isBotyWindowOpen(today);
 
   return (
     <section className="favorites-panel boty-panel">
@@ -132,6 +134,17 @@ export function BotyPanel() {
         <div className="year-groups">
           {sorted.map((year) => {
             const has = Boolean(botyOfYear(books, year));
+            if (!has && year === currentYear && !windowOpen) {
+              return (
+                <div key={year} className="year-fold boty-locked-year" role="group" aria-label={`${year}: se abre en diciembre`}>
+                  <div className="boty-locked-summary">
+                    <Lock size={17} aria-hidden="true" />
+                    <strong>{year}</strong>
+                    <span className="year-count">Se abre en diciembre</span>
+                  </div>
+                </div>
+              );
+            }
             return (
               <YearFold key={year} storageKey={BOTY_FOLD_KEY} id={String(year)} title={String(year)} count={has ? BOTY_LABEL : "Sin elegir"}>
                 <YearBody year={year} today={today} />
