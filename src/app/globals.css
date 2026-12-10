@@ -6263,107 +6263,79 @@ svg.lucide:not([stroke-width="3"]) {
   }
 }
 
-
-/* ===== BOTY: año con candado y secciones doradas del recap ===== */
-.boty-locked-year {
-  opacity: .72;
-}
-
-.boty-locked-summary {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 16px 18px;
-  color: var(--muted);
+/* Año bloqueado (BOTY fuera de diciembre): gris, con candado, sin desplegar */
+.year-fold.locked {
+  opacity: .55;
+  background: transparent;
   cursor: not-allowed;
 }
 
-.boty-locked-summary strong {
-  color: var(--ink);
+.year-fold.locked .year-fold-summary {
+  min-height: 62px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 22px;
+  color: var(--muted);
+  filter: grayscale(1);
+}
+
+.year-fold.locked .year-fold-summary strong {
+  font-family: var(--serif);
+  font-size: 26px;
+  font-weight: 400;
+}
+
+.year-fold.locked .year-lock {
+  order: 3;
+  margin-left: auto;
+}
+
+.year-fold.locked .year-count {
+  color: var(--subtle);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+/* Aviso de inicio en diciembre: «Ya está el BOTY» */
+.boty-banner {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 24px;
+  padding: 14px 20px;
+  border: 1px solid color-mix(in srgb, var(--boty) 45%, var(--line));
+  background:
+    radial-gradient(120% 140% at 0% 50%, color-mix(in srgb, var(--boty) 14%, transparent), transparent 62%),
+    var(--panel);
+  transition: border-color .18s;
+}
+
+.boty-banner:hover {
+  border-color: var(--boty);
+}
+
+.boty-banner > div {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.boty-banner strong {
+  color: var(--boty-light);
   font-family: var(--serif);
   font-size: 20px;
   font-weight: 400;
 }
 
-.boty-locked-summary .year-count {
-  margin-left: auto;
-}
-
-.recap-boty {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  margin: 22px 20px 20px;
-  padding: 16px 18px;
-  border: 1px solid color-mix(in srgb, var(--boty) 55%, var(--line));
-  border-radius: 8px;
-  background:
-    radial-gradient(120% 160% at 0% 50%, color-mix(in srgb, var(--boty) 16%, transparent), transparent 65%),
-    var(--panel);
-}
-
-.recap-boty-copy {
-  display: grid;
-  gap: 3px;
-  min-width: 0;
-  flex: 1;
-}
-
-.recap-boty-copy .eyebrow {
-  margin: 0;
-  color: var(--boty-light);
-}
-
-.recap-boty-title {
-  margin: 0;
-  color: var(--ink);
-  font-family: var(--serif);
-  font-size: 20px;
-  line-height: 1.2;
-  text-decoration: none;
-}
-
-a.recap-boty-title:hover,
-.recap-boty-link:hover {
-  text-decoration: underline;
-}
-
-.recap-boty-author {
-  margin: 0;
-  color: var(--subtle);
-  font-size: 12px;
-}
-
-.recap-boty-link {
-  flex: none;
-  color: var(--boty-light);
+.boty-banner span {
+  color: var(--muted);
   font-size: 13px;
-  font-weight: 700;
-  white-space: nowrap;
 }
 
-@media (max-width: 680px) {
-  .recap-boty {
-    flex-wrap: wrap;
-  }
-
-  .recap-boty-link {
-    margin-left: 58px;
-  }
-}
-
-/* Aviso de inicio: el libro del año ya se puede elegir */
-.boty-open-note {
-  display: block;
-  margin: 0 0 14px;
-  color: var(--boty-light);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: .08em;
-  text-transform: uppercase;
-  text-decoration: none;
-}
-
-.boty-open-note:hover {
-  text-decoration: underline;
+.boty-banner > i {
+  color: var(--boty);
+  font-style: normal;
 }

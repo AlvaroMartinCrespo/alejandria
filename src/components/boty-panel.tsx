@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { Lock } from "lucide-react";
 import { useState } from "react";
 import { BotyBadge } from "@/components/boty-badge";
 import { BookCover } from "@/components/book-cover";
@@ -122,10 +121,10 @@ export function BotyPanel() {
   const today = todayInZone(Intl.DateTimeFormat().resolvedOptions().timeZone);
   const { year: currentYear } = parseToday(today);
   const years = new Set(botyYears(books));
-  // El año en curso aparece siempre: abierto en diciembre (para elegir) y con candado el resto del año.
+  // El año en curso siempre aparece: abierto para votar en diciembre, bloqueado el resto del año.
   years.add(currentYear);
-  const sorted = [...years].sort((a, b) => b - a);
   const windowOpen = isBotyWindowOpen(today);
+  const sorted = [...years].sort((a, b) => b - a);
 
   return (
     <section className="favorites-panel boty-panel">
@@ -134,27 +133,23 @@ export function BotyPanel() {
         <div className="year-groups">
           {sorted.map((year) => {
             const has = Boolean(botyOfYear(books, year));
-            if (!has && year === currentYear && !windowOpen) {
-              return (
-                <div key={year} className="year-fold boty-locked-year" role="group" aria-label={`${year}: se abre en diciembre`}>
-                  <div className="boty-locked-summary">
-                    <Lock size={17} aria-hidden="true" />
-                    <strong>{year}</strong>
-                    <span className="year-count">Se abre en diciembre</span>
-                  </div>
-                </div>
-              );
-            }
+            // Año en curso fuera de diciembre y sin libro coronado: cerrado con candado y en gris.
+            const locked = year === currentYear && !windowOpen && !has;
             return (
-              <YearFold key={year} storageKey={BOTY_FOLD_KEY} id={String(year)} title={String(year)} count={has ? BOTY_LABEL : "Sin elegir"}>
+              <YearFold
+                key={year}
+                storageKey={BOTY_FOLD_KEY}
+                id={String(year)}
+                title={String(year)}
+                count={locked ? "Se abre en diciembre" : has ? BOTY_LABEL : "Sin elegir"}
+                locked={locked}
+              >
                 <YearBody year={year} today={today} />
               </YearFold>
             );
           })}
         </div>
-      ) : (
-        <div className="big-empty compact"><p>En diciembre podrás coronar un libro del año entre los que hayas leído en ese año.</p></div>
-      )}
+      ) : null}
     </section>
   );
 }

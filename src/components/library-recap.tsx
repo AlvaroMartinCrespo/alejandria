@@ -3,11 +3,9 @@
 import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
-import { BotyBadge } from "@/components/boty-badge";
 import { ReadingYearsChart } from "@/components/library-charts";
 import { useLibrary } from "@/components/library-provider";
 import { YearFold, useFoldState } from "@/components/year-fold";
-import { BOTY_LABEL, botyOfYear, botyYears } from "@/lib/boty";
 import { MAX_RATING } from "@/lib/rating";
 import { parseDay } from "@/lib/reading-activity";
 import {
@@ -49,7 +47,6 @@ type Fact = { label: string; content: ReactNode };
 /** Datos de fuera de los libros leídos que enriquecen el recap (historial, pendientes, carpetas…). */
 type RecapContext = {
   allBooks: Book[];
-  onOpenBoty?: () => void;
   collections: Collection[];
   activity: ReadingLogEntry[];
   marks: string[];
@@ -530,28 +527,12 @@ function missingDataNote(stats: RecapStats) {
   );
 }
 
-/** Última sección del recap de un año, en dorado: el libro del año con enlace a su ficha. */
-function BotyRecapSection({ book, year }: { book: Book; year: number }) {
-  return (
-    <section className="recap-boty" aria-label={`${BOTY_LABEL} ${year}`}>
-      <BotyBadge size="md" label="" />
-      <div className="recap-boty-copy">
-        <p className="eyebrow">{BOTY_LABEL} {year}</p>
-        <Link href={`/libro/${book.$id}`} className="recap-boty-title">{book.title}</Link>
-        <p className="recap-boty-author">{book.authors.join(", ") || "Autor desconocido"}</p>
-      </div>
-      <Link href={`/libro/${book.$id}`} className="recap-boty-link">Ver libro →</Link>
-    </section>
-  );
-}
-
 function YearRecap({ year, books, stats, previous, context }: { year: number | null; books: Book[]; stats: RecapStats; previous: { year: number; stats: RecapStats } | null; context: RecapContext }) {
   const period = year ? daysInPeriod(year) : null;
   const extra = period
     ? { label: "Ritmo", value: `${Math.max(1, Math.round(period / stats.count))} días`, note: "por libro, de media" }
     : { label: "Autores", value: stats.distinctAuthors.toLocaleString("es"), note: "distintos" };
   const facts = year ? yearFacts(year, stats, previous, books) : commonFacts(stats, books);
-  const winner = year ? botyOfYear(context.allBooks, year) : undefined;
   const inYear = (day: string) => year !== null && day.startsWith(`${year}-`);
   // Sin año no hay periodo al que atribuir la actividad del calendario.
   const habits = year
@@ -564,7 +545,6 @@ function YearRecap({ year, books, stats, previous, context }: { year: number | n
       <FactList title="Curiosidades" facts={curiosityFacts(books, stats, year ?? new Date().getFullYear())} />
       <FactList title="Hábitos de lectura" facts={habits} />
       {missingDataNote(stats)}
-      {winner && year !== null && <BotyRecapSection book={winner} year={year} />}
     </div>
   );
 }
@@ -662,24 +642,6 @@ function totalFacts(books: Book[], stats: RecapStats): Fact[] {
   return [...facts, ...common, ...withoutYearNote];
 }
 
-/** Enlace del recap total a la pestaña BOTY, donde están todos los libros del año. */
-function BotyTotalSection({ books, onOpen }: { books: Book[]; onOpen?: () => void }) {
-  const years = botyYears(books);
-  return (
-    <section className="recap-boty" aria-label={BOTY_LABEL}>
-      <BotyBadge size="md" label="" />
-      <div className="recap-boty-copy">
-        <p className="eyebrow">{BOTY_LABEL}</p>
-        <p className="recap-boty-title">{years.length ? plural(years.length, "libro del año", "libros del año") : "Aún sin libros del año"}</p>
-        <p className="recap-boty-author">{years.length ? `Desde ${years[years.length - 1]}` : "Se eligen en diciembre"}</p>
-      </div>
-      <Link href="/estadisticas?tab=boty" className="recap-boty-link" onClick={(event) => {
-        if (onOpen) { event.preventDefault(); onOpen(); }
-      }}>Ver todos los BOTY →</Link>
-    </section>
-  );
-}
-
 /** Recap total: desplegable (cerrado por defecto) con la cabecera destacada en verde. */
 function TotalRecap({
   total,
@@ -725,7 +687,6 @@ function TotalRecap({
         <FactList title="Hábitos de lectura" facts={habitFacts(books, context.activity, context.marks, null)} />
         <FactList title="Lo que viene" facts={libraryFacts(context, books, booksPerYear(books))} />
         {missingDataNote(total)}
-        <BotyTotalSection books={context.allBooks} onOpen={context.onOpenBoty} />
       </div>
     </details>
   );
@@ -735,13 +696,12 @@ function TotalRecap({
  * Pestaña Recap: un desplegable por año de lectura y, debajo,
  * el recap de toda la vida lectora. Recibe solo los libros leídos.
  */
-export function LibraryRecap({ books, onOpenBoty }: { books: Book[]; onOpenBoty?: () => void }) {
+export function LibraryRecap({ books }: { books: Book[] }) {
   const { books: allBooks, collections, activity, markedDays } = useLibrary();
   // Solo cuenta la actividad de libros que siguen existiendo.
   const existingIds = new Set(allBooks.map((book) => book.$id));
   const context: RecapContext = {
     allBooks,
-    onOpenBoty,
     collections,
     activity: activity.filter((entry) => existingIds.has(entry.bookId)),
     marks: markedDays,

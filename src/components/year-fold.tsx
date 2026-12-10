@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Lock } from "lucide-react";
 
 const listeners = new Set<() => void>();
 
@@ -55,6 +55,7 @@ export function YearFold({
   title,
   count,
   forceOpen = false,
+  locked = false,
   children,
 }: {
   storageKey: string;
@@ -62,9 +63,23 @@ export function YearFold({
   title: string;
   count: string;
   forceOpen?: boolean;
-  children: React.ReactNode;
+  /** Bloqueado: se muestra en gris con un candado y no se puede desplegar. */
+  locked?: boolean;
+  children?: React.ReactNode;
 }) {
   const { open, setOpen } = useFoldState(storageKey, id);
+
+  if (locked) {
+    return (
+      <div className="year-fold locked" aria-disabled="true">
+        <div className="year-fold-summary">
+          <Lock className="year-lock" size={16} aria-hidden="true" />
+          <strong>{title}</strong>
+          <span className="year-count">{count}</span>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <details

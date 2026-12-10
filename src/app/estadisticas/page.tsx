@@ -315,7 +315,7 @@ function Statistics() {
 
       {tab === "calendario" && <ReadingCalendar books={books} activity={activity} />}
 
-      {tab === "recap" && <LibraryRecap books={completed} onOpenBoty={() => { selectTab("boty"); window.scrollTo({ top: 0, behavior: "smooth" }); }} />}
+      {tab === "recap" && <LibraryRecap books={completed} />}
 
       {tab === "autores" && <LibraryAuthors books={completed} />}
 
