@@ -6339,3 +6339,16 @@ svg.lucide:not([stroke-width="3"]) {
   color: var(--boty);
   font-style: normal;
 }
+
+/* Sección BOTY dorada en los recaps */
+.recap-subtitle[data-tone="boty"] {
+  color: var(--boty);
+}
+
+.recap-facts[data-tone="boty"] a {
+  color: var(--boty-light);
+}
+
+.recap-facts[data-tone="boty"] li > span {
+  color: var(--boty-deep);
+}

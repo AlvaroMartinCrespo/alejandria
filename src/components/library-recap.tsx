@@ -6,8 +6,9 @@ import type { ReactNode } from "react";
 import { ReadingYearsChart } from "@/components/library-charts";
 import { useLibrary } from "@/components/library-provider";
 import { YearFold, useFoldState } from "@/components/year-fold";
+import { BOTY_LABEL, botyOfYear, botyYears, isBotyWindowOpen, parseToday } from "@/lib/boty";
 import { MAX_RATING } from "@/lib/rating";
-import { parseDay } from "@/lib/reading-activity";
+import { parseDay, todayInZone } from "@/lib/reading-activity";
 import {
   PAGES_PER_HOUR,
   authorHref,
@@ -476,12 +477,12 @@ function yearFacts(year: number, stats: RecapStats, previous: { year: number; st
   return [...facts, ...monthFacts(year, books), ...commonFacts(stats, books)];
 }
 
-function FactList({ facts, title }: { facts: Fact[]; title?: string }) {
+function FactList({ facts, title, tone }: { facts: Fact[]; title?: string; tone?: "boty" }) {
   if (!facts.length) return null;
   return (
     <>
-      {title && <h3 className="recap-subtitle">{title}</h3>}
-      <ul className="recap-facts">
+      {title && <h3 className="recap-subtitle" data-tone={tone}>{title}</h3>}
+      <ul className="recap-facts" data-tone={tone}>
         {facts.map((fact) => (
           <li key={fact.label}>
             <span>{fact.label}</span>
@@ -490,6 +491,47 @@ function FactList({ facts, title }: { facts: Fact[]; title?: string }) {
         ))}
       </ul>
     </>
+  );
+}
+
+function botyToday() {
+  return todayInZone(Intl.DateTimeFormat().resolvedOptions().timeZone);
+}
+
+/** Sección dorada del recap anual: el libro del año de ese año (o por qué no hay). Siempre se muestra. */
+function YearBoty({ year, books }: { year: number; books: Book[] }) {
+  const today = botyToday();
+  const { year: currentYear } = parseToday(today);
+  const winner = botyOfYear(books, year);
+  const open = isBotyWindowOpen(today) && year === currentYear;
+  const link = <Link href="/estadisticas?tab=boty">Ir a BOTY →</Link>;
+  let content: ReactNode;
+  if (winner) {
+    content = <><BookLink book={winner} /><em> · {winner.authors.join(", ") || "Autor desconocido"} · </em>{link}</>;
+  } else if (year === currentYear && !open) {
+    content = <>Todavía no disponible<em> · se elige en diciembre</em></>;
+  } else if (open) {
+    content = <>Ninguno todavía<em> · ya puedes elegirlo · </em>{link}</>;
+  } else {
+    content = <>Ninguno<em> · no se eligió libro del año en {year}</em></>;
+  }
+  return <FactList title="BOTY" tone="boty" facts={[{ label: `${BOTY_LABEL} ${year}`, content }]} />;
+}
+
+/** Sección dorada del recap total: enlace a la pestaña BOTY. Siempre se muestra. */
+function TotalBoty({ books }: { books: Book[] }) {
+  const today = botyToday();
+  const crowned = botyYears(books).length;
+  const open = isBotyWindowOpen(today);
+  const note = crowned
+    ? `${plural(crowned, "libro coronado", "libros coronados")} hasta ahora`
+    : open ? "ya puedes elegir el de este año" : "se abre en diciembre";
+  return (
+    <FactList
+      title="BOTY"
+      tone="boty"
+      facts={[{ label: BOTY_LABEL, content: <><Link href="/estadisticas?tab=boty">Ver todos los libros del año →</Link><em> · {note}</em></> }]}
+    />
   );
 }
 
@@ -544,6 +586,7 @@ function YearRecap({ year, books, stats, previous, context }: { year: number | n
       <FactList facts={facts} />
       <FactList title="Curiosidades" facts={curiosityFacts(books, stats, year ?? new Date().getFullYear())} />
       <FactList title="Hábitos de lectura" facts={habits} />
+      {year !== null && <YearBoty year={year} books={context.allBooks} />}
       {missingDataNote(stats)}
     </div>
   );
@@ -686,6 +729,7 @@ function TotalRecap({
         <FactList title="Curiosidades" facts={curiosityFacts(books, total, new Date().getFullYear())} />
         <FactList title="Hábitos de lectura" facts={habitFacts(books, context.activity, context.marks, null)} />
         <FactList title="Lo que viene" facts={libraryFacts(context, books, booksPerYear(books))} />
+        <TotalBoty books={context.allBooks} />
         {missingDataNote(total)}
       </div>
     </details>
