@@ -10,6 +10,7 @@ import { LibraryRecap } from "@/components/library-recap";
 import { ReadingCalendar } from "@/components/reading-calendar";
 import { BackupEmail } from "@/components/backup-email";
 import { BotyPanel } from "@/components/boty-panel";
+import { TrophiesPanel } from "@/components/trophies-panel";
 import { BotyTag } from "@/components/boty-badge";
 import { BookCover } from "@/components/book-cover";
 import { YearFold, useFoldState } from "@/components/year-fold";
@@ -23,7 +24,7 @@ import { MAX_RATING, RATING_VALUES_DESC } from "@/lib/rating";
 import { MONTH_NAMES, MONTH_SHORT, countByMonth, groupByYear, plural } from "@/lib/recap";
 import type { Book } from "@/types/book";
 
-type Tab = "resumen" | "calendario" | "recap" | "autores" | "favoritos" | "valoraciones" | "boty";
+type Tab = "resumen" | "calendario" | "recap" | "autores" | "favoritos" | "valoraciones" | "boty" | "desafios";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "resumen", label: "Resumen" },
@@ -33,6 +34,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "favoritos", label: "Favoritos" },
   { id: "valoraciones", label: "Valoraciones" },
   { id: "boty", label: "BOTY" },
+  { id: "desafios", label: "Desafíos" },
 ];
 
 const FAVORITES_FOLD_KEY = "alejandria-open-favorite-years-v1";
@@ -98,8 +100,8 @@ export default function StatisticsPage() {
 function Statistics() {
   const { books, collections, activity, markedDays, historyMissing, editing, restoreBackup } = useLibrary();
   const { anime, animeError, restoreAnime } = useAnime();
-  const initialTab = useSearchParams().get("tab");
-  const [tab, setTab] = useState<Tab>(TABS.some((item) => item.id === initialTab) ? (initialTab as Tab) : "resumen");
+  const requestedTab = useSearchParams().get("tab");
+  const tab: Tab = TABS.some((item) => item.id === requestedTab) ? (requestedTab as Tab) : "resumen";
   const exportMenuRef = useRef<HTMLDetailsElement>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
 
@@ -130,7 +132,6 @@ function Statistics() {
   // La pestaña activa se refleja en la URL (?tab=…) sin añadir entradas al historial:
   // así, al volver desde la ficha de un libro o de un autor, se recupera la misma pestaña.
   function selectTab(next: Tab) {
-    setTab(next);
     window.history.replaceState(null, "", `?tab=${next}`);
   }
 
@@ -368,6 +369,7 @@ function Statistics() {
       )}
 
       {tab === "boty" && <BotyPanel />}
+      {tab === "desafios" && <TrophiesPanel />}
 
       <section className="backup-note"><div><h2>Tu biblioteca, siempre tuya</h2><p>JSON conserva o restaura todos los datos. PDF abre la vista de impresión para guardar un listado legible.</p></div><span>Una copia cuando tú quieras</span></section>
       <BackupEmail editing={editing} />

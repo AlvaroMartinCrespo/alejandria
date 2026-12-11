@@ -5,6 +5,8 @@ import { ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
 import { ReadingYearsChart } from "@/components/library-charts";
 import { useLibrary } from "@/components/library-provider";
+import { YearTrophies } from "@/components/trophies-panel";
+import { bestTrophyYears } from "@/lib/trophies";
 import { YearFold, useFoldState } from "@/components/year-fold";
 import { BOTY_LABEL, botyOfYear, botyYears, isBotyWindowOpen, parseToday } from "@/lib/boty";
 import { MAX_RATING } from "@/lib/rating";
@@ -587,6 +589,7 @@ function YearRecap({ year, books, stats, previous, context }: { year: number | n
       <FactList title="Curiosidades" facts={curiosityFacts(books, stats, year ?? new Date().getFullYear())} />
       <FactList title="Hábitos de lectura" facts={habits} />
       {year !== null && <YearBoty year={year} books={context.allBooks} />}
+      {year !== null && <YearTrophies year={year} />}
       {missingDataNote(stats)}
     </div>
   );
@@ -698,6 +701,7 @@ function TotalRecap({
   context: RecapContext;
 }) {
   const { open, setOpen } = useFoldState(RECAP_FOLD_KEY, "total");
+  const bestTrophies = bestTrophyYears(context.allBooks, context.activity, context.marks);
   return (
     <details
       className="recap-total"
@@ -726,6 +730,10 @@ function TotalRecap({
           </div>
         )}
         <FactList facts={totalFacts(books, total)} />
+        {bestTrophies && <FactList facts={[{
+          label: bestTrophies.years.length === 1 ? "Año con más trofeos" : "Años con más trofeos",
+          content: <><Link href={`/estadisticas?tab=desafios&year=${bestTrophies.years[0]}`}>{bestTrophies.years.join(", ")}</Link><em> · {plural(bestTrophies.count, "trofeo obtenido", "trofeos obtenidos")}{bestTrophies.years.length > 1 ? " en cada año" : ""}</em></>,
+        }]} />}
         <FactList title="Curiosidades" facts={curiosityFacts(books, total, new Date().getFullYear())} />
         <FactList title="Hábitos de lectura" facts={habitFacts(books, context.activity, context.marks, null)} />
         <FactList title="Lo que viene" facts={libraryFacts(context, books, booksPerYear(books))} />

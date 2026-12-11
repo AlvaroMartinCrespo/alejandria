@@ -11,6 +11,7 @@ import { Hanko } from "@/components/hanko";
 import { AnimeCover } from "@/components/anime-cover";
 import { AnimeProvider, useAnime } from "@/components/anime-provider";
 import { LibraryProvider, useLibrary } from "@/components/library-provider";
+import { TrophyNoticeTracker } from "@/components/trophy-announcements";
 import { ConnectionIndicator } from "@/components/save-status";
 import { HeaderMeteors } from "@/components/header-meteors";
 import { BodyMeteors } from "@/components/body-meteors";
@@ -87,6 +88,7 @@ function ShellContent({ children }: { children: ReactNode }) {
 
   return (
     <div className="app-frame" data-locked={editorChecked && !editing ? "true" : undefined}>
+      <TrophyNoticeTracker />
       <CosmicAtmosphere extended={pathname === "/"} />
       <BodyMeteors />
       <header className="topbar">

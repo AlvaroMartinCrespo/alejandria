@@ -4,6 +4,7 @@ import { register } from "node:module";
 
 register("./alias-loader.mjs", import.meta.url);
 const R = await import("../src/lib/recap-insights.ts");
+const T = await import("../src/lib/trophies.ts");
 
 let n = 0;
 function test(name, fn) { fn(); n += 1; console.log(`ok  ${name}`); }
@@ -155,6 +156,95 @@ test("topCollection ignora carpetas inexistentes", () => {
   const cols = [{ $id: "c1", name: "Fantasía", order: 0 }];
   assert.deepEqual(R.topCollection([book({ collectionId: "c1" }), book({ collectionId: "c1" }), book({ collectionId: "zzz" })], cols), { name: "Fantasía", count: 2 });
   assert.equal(R.topCollection([book()], cols), null);
+});
+
+test("trofeos: 29 objetivos anuales con limites acordados e ids unicos", () => {
+  assert.equal(T.TROPHIES.length, 29);
+  assert.equal(new Set(T.TROPHIES.map((trophy) => trophy.id)).size, 29);
+  assert.equal(T.TROPHIES.find((trophy) => trophy.id === "long-1").description, "1 libro terminado de 750 páginas o más");
+  assert.equal(T.TROPHIES.find((trophy) => trophy.id === "new-authors-1").description, "1 autor nuevo para ti");
+  assert.deepEqual(T.TROPHIES.filter((trophy) => trophy.family === "pages").map((trophy) => trophy.target), [2500, 5000, 10000, 15000]);
+  assert.deepEqual(T.TROPHIES.filter((trophy) => trophy.family === "books").map((trophy) => trophy.target), [3, 5, 10, 15, 25]);
+  assert.ok(T.annualTrophies([], [], [], 2026).every((trophy) => !trophy.earned && trophy.progress === 0));
+});
+
+test("trofeos: libros largos desde 750 y monumental desde 1000, solo terminados ese ano", () => {
+  const books = [749, 750, 999, 1000].map((pageCount) => book({ pageCount, finishedYear: 2026 }));
+  books.push(book({ pageCount: 1000, finishedYear: 2025 }), book({ pageCount: 1000, finishedYear: 2026, status: "reading" }));
+  const trophies = T.annualTrophies(books, [], [], 2026);
+  assert.equal(trophies.find((trophy) => trophy.id === "long-3").earned, true);
+  assert.equal(trophies.find((trophy) => trophy.id === "long-5").earned, false);
+  assert.equal(trophies.find((trophy) => trophy.id === "monumental-1").progress, 1);
+  assert.equal(trophies.find((trophy) => trophy.id === "books-5").progress, 4);
+  assert.equal(trophies.find((trophy) => trophy.id === "pages-2500").progress, 3498);
+});
+
+test("trofeos: paginas parciales y terminadas reutilizan la cuenta anual sin duplicar", () => {
+  const finished = book({ pageCount: 1000, finishedYear: 2026 });
+  const reading = book({ pageCount: 3000, status: "reading", finishedYear: null });
+  const activity = [entry(finished.$id, "2025-12-31", ["progress"], 0, 20), entry(finished.$id, "2026-01-01", ["finished"], 20, 100), entry(reading.$id, "2026-01-02", ["progress"], 0, 50)];
+  assert.equal(T.annualTrophies([finished, reading], activity, [], 2026).find((trophy) => trophy.id === "pages-2500").progress, 2300);
+  assert.equal(T.annualTrophies([finished, reading], activity, [], 2025).find((trophy) => trophy.id === "pages-2500").progress, 200);
+});
+
+test("trofeos: racha anual con marcas, duplicados, correcciones y fechas invalidas", () => {
+  const current = book();
+  const activity = [entry(current.$id, "2026-01-01", ["progress"], 0, 10), entry(current.$id, "2026-01-02", ["progress"], 10, 20), entry(current.$id, "2026-01-04", ["progress"], 20, 10), entry("eliminado", "2026-01-04", ["finished"]), entry(current.$id, "2026-02-30", ["finished"])];
+  const marks = ["2025-12-31", "2026-01-02", "2026-01-03", "2026-04-01", "2026-07-01", "2026-13-01"];
+  const trophies = T.annualTrophies([current], activity, marks, 2026);
+  assert.equal(trophies.find((trophy) => trophy.id === "streak-3").progress, 3);
+  assert.equal(trophies.find((trophy) => trophy.id === "months-3").earned, true);
+  assert.equal(trophies.find((trophy) => trophy.id === "months-6").progress, 3);
+  assert.equal(T.annualTrophies([current], activity, marks, 2027).find((trophy) => trophy.id === "streak-3").progress, 0);
+});
+
+test("trofeos: autores normalizados, coautorias y nuevos respecto a anos anteriores", () => {
+  const books = [book({ finishedYear: 2025, authors: [" Ana  Maria "] }), book({ finishedYear: 2026, authors: ["ANA MARIA", "Bea", "Carlos", "", "Autor desconocido"] }), book({ finishedYear: 2026, authors: [" Bea "] }), book({ finishedYear: null, authors: ["Carlos"] })];
+  const trophies = T.annualTrophies(books, [], [], 2026);
+  assert.equal(trophies.find((trophy) => trophy.id === "authors-3").progress, 3);
+  assert.equal(trophies.find((trophy) => trophy.id === "new-authors-3").progress, 2);
+});
+
+test("trofeos: el total destaca anos empatados sin sumar objetivos entre anos", () => {
+  assert.equal(T.bestTrophyYears([], [], []), null);
+  const books = [book({ finishedYear: 2025, authors: ["A"] }), book({ finishedYear: 2026, authors: ["B"] })];
+  assert.deepEqual(T.bestTrophyYears(books, [], []), { years: [2026, 2025], count: 1 });
+  assert.deepEqual(T.trophyYears(books, [], ["2024-02-29", "2023-02-29"]), [2026, 2025, 2024]);
+});
+
+test("avisos de trofeos: no anuncian historial inicial, agrupan nuevos y no se repiten", () => {
+  const empty = T.annualTrophies([], [], [], 2026);
+  const earned = T.annualTrophies([book({ finishedYear: 2026, pageCount: 1000 })], [], [], 2026);
+  assert.equal(T.updateTrophyNotices(null, earned, 1000).pending.length, 0);
+  const initial = T.updateTrophyNotices(null, empty, 1000);
+  const notices = T.updateTrophyNotices(initial, earned, 2000);
+  assert.deepEqual(notices.pending.map((notice) => notice.id), ["long-1", "monumental-1", "new-authors-1"]);
+  assert.equal(T.updateTrophyNotices(notices, earned, 3000).pending.length, 3);
+  assert.equal(T.updateTrophyNotices({ ...notices, pending: [] }, earned, 4000).pending.length, 0);
+  assert.equal(T.updateTrophyNotices(notices, earned, 2000 + T.TROPHY_NOTICE_TTL).pending.length, 0);
+  const corrected = T.updateTrophyNotices(notices, empty, 3000);
+  assert.equal(corrected.pending.length, 0);
+  assert.equal(T.updateTrophyNotices(corrected, earned, 4000).pending.length, 0);
+});
+
+test("avisos de trofeos: almacenamiento corrupto o desconocido se ignora", () => {
+  assert.equal(T.parseTrophyNoticeState(null), null);
+  assert.equal(T.parseTrophyNoticeState("{mal"), null);
+  assert.equal(T.parseTrophyNoticeState('{"seen":["desconocido"],"pending":[]}'), null);
+  assert.equal(T.parseTrophyNoticeState('{"seen":[],"pending":[{"id":"books-3","at":"ayer"}]}'), null);
+  const state = { seen: ["books-3"], pending: [{ id: "books-3", at: 1234 }] };
+  assert.deepEqual(T.parseTrophyNoticeState(JSON.stringify(state)), state);
+});
+
+test("avisos visibles: caducidad exacta, fechas futuras, correcciones y duplicados", () => {
+  const trophies = T.annualTrophies([book({ finishedYear: 2026, pageCount: 1000 })], [], [], 2026);
+  const state = { seen: ["monumental-1"], pending: [{ id: "monumental-1", at: 1000 }, { id: "monumental-1", at: 1000 }] };
+  assert.equal(T.visibleTrophyNotices(null, trophies, 1000).length, 0);
+  assert.equal(T.visibleTrophyNotices(state, trophies, 999).length, 0);
+  assert.equal(T.visibleTrophyNotices(state, trophies, 1000).length, 1);
+  assert.equal(T.visibleTrophyNotices(state, trophies, 999 + T.TROPHY_NOTICE_TTL).length, 1);
+  assert.equal(T.visibleTrophyNotices(state, trophies, 1000 + T.TROPHY_NOTICE_TTL).length, 0);
+  assert.equal(T.visibleTrophyNotices(state, T.annualTrophies([], [], [], 2026), 1000).length, 0);
 });
 
 console.log(`\n${n} pruebas OK`);

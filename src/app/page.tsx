@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { CalendarDays, Check, ChevronDown, FolderPlus, MoreHorizontal, Undo2 } from "lucide-react";
-import { BotyBadge } from "@/components/boty-badge";
+import { HomeAnnouncements } from "@/components/trophy-announcements";
 import { DndContext, DragEndEvent, DragOverlay, PointerSensor, TouchSensor, closestCorners, useDroppable, useSensor, useSensors } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { useEffect, useState } from "react";
@@ -12,9 +12,7 @@ import { useLibrary } from "@/components/library-provider";
 import { LibrarySkeleton } from "@/components/library-skeleton";
 import { ProgressEditor } from "@/components/progress-editor";
 import { toneStyle, useCoverTone } from "@/lib/cover-tone";
-import { isBotyWindowOpen, parseToday } from "@/lib/boty";
 import { getDailyQuote } from "@/lib/quotes";
-import { todayInZone } from "@/lib/reading-activity";
 import type { Book } from "@/types/book";
 
 export default function Home() {
@@ -36,9 +34,6 @@ export default function Home() {
     .slice(0, 10);
   const surprise = toRead.find((book) => book.$id === surpriseId);
   const quote = getDailyQuote();
-  const today = todayInZone(Intl.DateTimeFormat().resolvedOptions().timeZone);
-  const botyOpen = isBotyWindowOpen(today);
-  const botyYear = parseToday(today).year;
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 6 } }),
@@ -90,16 +85,7 @@ export default function Home() {
         </blockquote>
       </section>
 
-      {botyOpen && (
-        <Link href="/estadisticas?tab=boty" className="boty-banner">
-          <BotyBadge size="sm" label="" />
-          <div>
-            <strong>¡Ya está el BOTY {botyYear}!</strong>
-            <span>Es diciembre: elige tu libro del año entre los que has leído.</span>
-          </div>
-          <i aria-hidden="true">→</i>
-        </Link>
-      )}
+      <HomeAnnouncements />
 
       <div className="home-reading-header">
         <div className="section-label"><span>Leyendo ahora</span><i /></div>
