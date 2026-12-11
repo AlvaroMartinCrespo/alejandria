@@ -62,7 +62,7 @@ export function YearTrophies({ year }: { year: number }) {
   const trophies = annualTrophies(books, activity, markedDays, year);
   const count = trophies.filter((trophy) => trophy.earned).length;
   return (
-    <section aria-label={`Trofeos obtenidos en ${year}`}>
+    <section className="recap-trophies" aria-label={`Trofeos obtenidos en ${year}`}>
       <h3 className="recap-subtitle">Trofeos obtenidos · {count} / {trophies.length}</h3>
       <TrophyGrid trophies={trophies} earnedOnly />
       {!!historyMissing.length && <p className="recap-note">El historial está incompleto: faltan datos para algunos desafíos.</p>}

@@ -5,6 +5,7 @@ import { register } from "node:module";
 register("./alias-loader.mjs", import.meta.url);
 const R = await import("../src/lib/recap-insights.ts");
 const T = await import("../src/lib/trophies.ts");
+const Q = await import("../src/lib/quotes.ts");
 
 let n = 0;
 function test(name, fn) { fn(); n += 1; console.log(`ok  ${name}`); }
@@ -245,6 +246,32 @@ test("avisos visibles: caducidad exacta, fechas futuras, correcciones y duplicad
   assert.equal(T.visibleTrophyNotices(state, trophies, 999 + T.TROPHY_NOTICE_TTL).length, 1);
   assert.equal(T.visibleTrophyNotices(state, trophies, 1000 + T.TROPHY_NOTICE_TTL).length, 0);
   assert.equal(T.visibleTrophyNotices(state, T.annualTrophies([], [], [], 2026), 1000).length, 0);
+});
+
+test("citas: textos unicos, atribucion completa y autores alternados incluso al reiniciar", () => {
+  assert.equal(new Set(Q.QUOTES.map((quote) => quote.text)).size, Q.QUOTES.length);
+  Q.QUOTES.forEach((quote, index) => {
+    assert.ok(quote.text.trim() && quote.author.trim() && quote.source.trim());
+    assert.notEqual(quote.author, Q.QUOTES[(index + 1) % Q.QUOTES.length].author);
+  });
+});
+
+test("citas nuevas: fragmentos breves con enlace a la edicion consultada", () => {
+  const verified = Q.QUOTES.filter((quote) => quote.sourceUrl);
+  assert.ok(verified.length >= 8);
+  verified.forEach((quote) => {
+    assert.ok(quote.text.length <= 120);
+    assert.equal(new URL(quote.sourceUrl).protocol, "https:");
+  });
+});
+
+test("cita diaria: estable dentro del dia UTC y ciclo completo sin repeticiones", () => {
+  const dayMilliseconds = 86_400_000;
+  Q.QUOTES.forEach((quote, index) => {
+    assert.equal(Q.getDailyQuote(index * dayMilliseconds), quote);
+    assert.equal(Q.getDailyQuote((index + 1) * dayMilliseconds - 1), quote);
+  });
+  assert.equal(Q.getDailyQuote(Q.QUOTES.length * dayMilliseconds), Q.QUOTES[0]);
 });
 
 console.log(`\n${n} pruebas OK`);
