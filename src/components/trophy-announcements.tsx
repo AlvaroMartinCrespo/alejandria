@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Leaf, Snowflake, Sprout, Sun, Trophy, X, type LucideIcon } from "lucide-react";
+import { ArrowRight, Cake, Leaf, PartyPopper, Snowflake, Sprout, Sun, Trophy, X, type LucideIcon } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { BotyBadge } from "@/components/boty-badge";
 import { useLibrary } from "@/components/library-provider";
@@ -79,6 +79,31 @@ function seasonAnnouncement(today: string): SeasonAnnouncement | null {
     : null;
 }
 
+/** Presentacion compacta de una fecha especial, sin enlaces ni acciones. */
+interface SpecialDayAnnouncement {
+  /** Identificador estable para pruebas y estilos. */
+  id: "new-year" | "birthday";
+  /** Felicitacion breve. */
+  phrase: string;
+  /** Icono representativo ya disponible en Lucide. */
+  icon: LucideIcon;
+  /** Color del icono y texto mediante utilidades Tailwind existentes. */
+  color: string;
+  /** Borde y fondo representativos, conservando el formato del banner. */
+  surface: string;
+}
+
+/** Fechas especiales del calendario (mes-dia), siempre con formato reducido. */
+const SPECIAL_DAYS: Record<string, SpecialDayAnnouncement> = {
+  "01-01": { id: "new-year", phrase: "¡Feliz año nuevo!", icon: PartyPopper, color: "!text-amber-300", surface: "!border-amber-800 !bg-amber-950/40" },
+  "10-16": { id: "birthday", phrase: "¡Feliz cumpleaños!", icon: Cake, color: "!text-pink-300", surface: "!border-pink-800 !bg-pink-950/40" },
+};
+
+/** Devuelve el aviso solo en la fecha especial correspondiente; null el resto del ano. */
+function specialDayAnnouncement(today: string): SpecialDayAnnouncement | null {
+  return SPECIAL_DAYS[today.slice(5)] ?? null;
+}
+
 /** Clave local por ano y modo de biblioteca para no mezclar fuentes de datos. */
 function noticeKey(year: number, mode: string): string {
   return `alejandria-trophy-notices-v1-${mode}-${year}`;
@@ -154,7 +179,7 @@ export function TrophyNoticeTracker() {
   return null;
 }
 
-/** Inicio: BOTY primero, trofeos despues y estacion al final, siempre reducida y solo un dia. */
+/** Inicio: BOTY primero, trofeos despues, estacion y fechas especiales al final, siempre reducidas y solo un dia. */
 export function HomeAnnouncements() {
   const { books, activity, markedDays, loading, historyMissing, storageMode } = useLibrary();
   const { today, now } = useAnnouncementClock();
@@ -162,6 +187,8 @@ export function HomeAnnouncements() {
   const botyOpen = isBotyWindowOpen(today);
   const season = seasonAnnouncement(today);
   const SeasonIcon = season?.icon;
+  const specialDay = specialDayAnnouncement(today);
+  const SpecialDayIcon = specialDay?.icon;
   const key = noticeKey(year, storageMode);
   const raw = useSyncExternalStore(subscribeNotices, () => readNotices(key), serverNotices);
   const state = parseTrophyNoticeState(raw);
@@ -176,7 +203,7 @@ export function HomeAnnouncements() {
     if (latest) writeNotices(key, { ...latest, pending: [] });
   }
 
-  if (!botyOpen && !pending.length && !season) return null;
+  if (!botyOpen && !pending.length && !season && !specialDay) return null;
 
   return (
     <div className="mb-6 flex min-w-0 flex-col gap-2" aria-label="Avisos de inicio">
@@ -208,6 +235,12 @@ export function HomeAnnouncements() {
         <div className={`boty-banner !mb-0 !gap-3 !px-3 !py-2 !bg-none ${season.surface}`} data-season-format="reduced" role="status">
           <SeasonIcon size={16} strokeWidth={1.5} className={`shrink-0 ${season.color}`} aria-hidden="true" />
           <div><strong className={`!text-sm break-words ${season.color}`}>Ya estamos en {season.name}</strong></div>
+        </div>
+      )}
+      {specialDay && SpecialDayIcon && (
+        <div className={`boty-banner !mb-0 !gap-3 !px-3 !py-2 !bg-none ${specialDay.surface}`} data-special-day={specialDay.id} data-special-format="reduced" role="status">
+          <SpecialDayIcon size={16} strokeWidth={1.5} className={`shrink-0 ${specialDay.color}`} aria-hidden="true" />
+          <div><strong className={`!text-sm break-words ${specialDay.color}`}>{specialDay.phrase}</strong></div>
         </div>
       )}
     </div>

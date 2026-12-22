@@ -1164,6 +1164,16 @@ summary:focus-visible {
   grid-template-columns: auto 64px minmax(0, 1fr) auto auto auto;
 }
 
+@media (min-width: 681px) {
+  .book-row[data-sortable]:not(.anime-row) {
+    grid-template-columns: auto 64px minmax(0, 1fr) auto auto auto auto;
+  }
+
+  .book-row[data-sortable]:not(.anime-row) .reorder-buttons {
+    display: flex;
+  }
+}
+
 .book-row[data-dragging] {
   opacity: .25;
 }
@@ -1426,6 +1436,7 @@ summary:focus-visible {
 
 .reorder-buttons {
   display: none;
+  align-items: center;
   gap: 6px;
 }
 

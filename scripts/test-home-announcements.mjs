@@ -59,7 +59,7 @@ function environment(day = "2026-11-11", blocked = false) {
     const file = new URL(relativePath, import.meta.url);
     const result = ts.transpileModule(readFileSync(file, "utf8"), {
       fileName: file.pathname, reportDiagnostics: true,
-      compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
+      compilerOptions: { target: ts.ScriptTarget.ES2017, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
     });
     assert.ok(!(result.diagnostics ?? []).some((item) => item.category === ts.DiagnosticCategory.Error));
     const module = { exports: {} };
@@ -148,6 +148,35 @@ test("las cuatro estaciones aparecen reducidas solo en su dia de 2026", () => {
   }
 });
 
+test("cumpleanos el 16 de octubre y ano nuevo el 1 de enero, siempre reducidos", () => {
+  for (const [day, id, phrase, color] of [
+    ["2026-10-16", "birthday", "¡Feliz cumpleaños!", "pink"],
+    ["2027-10-16", "birthday", "¡Feliz cumpleaños!", "pink"],
+    ["2026-01-01", "new-year", "¡Feliz año nuevo!", "amber"],
+    ["2031-01-01", "new-year", "¡Feliz año nuevo!", "amber"],
+  ]) {
+    const tree = environment(day).render();
+    const notice = banners(tree).find((node) => node.props["data-special-day"] === id);
+    assert.equal(notice.props["data-special-format"], "reduced");
+    assert.ok(notice.props.className.includes("!bg-none"));
+    assert.match(notice.props.className, new RegExp(color));
+    assert.ok(nodes(notice).some((node) => node.type === "strong" && [].concat(node.props.children).join("") === phrase));
+    assert.ok(nodes(notice).some((node) => node.props?.size === 16 && node.props?.strokeWidth === 1.5));
+  }
+  for (const day of ["2026-10-15", "2026-10-17", "2026-01-02", "2026-12-31", "2026-11-11"]) {
+    assert.ok(!banners(environment(day).render()).some((node) => node.props["data-special-day"]));
+  }
+});
+
+test("fechas especiales despues de estacion y trofeo", () => {
+  const env = environment("2026-10-16");
+  env.notices(["monumental-1"]);
+  const list = banners(env.render());
+  assert.equal(list.at(-1).props["data-special-day"], "birthday");
+  assert.equal(list.at(-2).props["data-trophy-format"], "normal");
+  assert.ok(list.every((banner) => banner.props.className.includes("!mb-0")));
+});
+
 test("trofeo antes que estacion y BOTY antes que ambos", () => {
   for (const day of ["2026-03-20", "2026-12-21"]) {
     const env = environment(day);
@@ -230,7 +259,10 @@ test("cambio de ano retira BOTY y no arrastra trofeos del anterior", () => {
   assert.equal(banners(env.render()).length, 2);
   const cleanup = env.flushEffects();
   env.advance(24 * 60 * 60 * 1000);
-  assert.equal(env.render(), null);
+  const nextYear = banners(env.render());
+  assert.equal(nextYear.length, 1);
+  assert.equal(nextYear[0].props["data-special-day"], "new-year");
+  assert.ok(!nextYear.some((node) => node.props["data-trophy-format"]));
   cleanup();
 });
 
