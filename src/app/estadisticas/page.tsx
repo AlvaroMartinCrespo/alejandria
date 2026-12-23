@@ -24,7 +24,7 @@ import { MAX_RATING, RATING_VALUES_DESC } from "@/lib/rating";
 import { MONTH_NAMES, MONTH_SHORT, countByMonth, groupByYear, plural } from "@/lib/recap";
 import type { Book } from "@/types/book";
 
-type Tab = "resumen" | "calendario" | "recap" | "autores" | "favoritos" | "valoraciones" | "boty" | "desafios";
+type Tab = "resumen" | "calendario" | "recap" | "autores" | "favoritos" | "valoraciones" | "droppeds" | "boty" | "desafios";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "resumen", label: "Resumen" },
@@ -33,20 +33,23 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "autores", label: "Autores" },
   { id: "favoritos", label: "Favoritos" },
   { id: "valoraciones", label: "Valoraciones" },
+  { id: "droppeds", label: "Droppeds" },
   { id: "boty", label: "BOTY" },
   { id: "desafios", label: "Desafíos" },
 ];
 
 const FAVORITES_FOLD_KEY = "alejandria-open-favorite-years-v1";
 const RATINGS_FOLD_KEY = "alejandria-open-rating-years-v1";
+const DROPPEDS_FOLD_KEY = "alejandria-open-dropped-years-v1";
 
 /**
  * Tarjeta simplificada de solo lectura.
  * - "favorite": título, autor, valoración y páginas.
  * - "rated" (pestaña Valoraciones): solo título, año de lectura y páginas; la nota
  *   ya la indica el grupo de estrellas en el que aparece.
+ * - "dropped" (pestaña Droppeds): título, autor, progreso y páginas.
  */
-function BookSummaryCard({ book, variant = "favorite" }: { book: Book; variant?: "favorite" | "rated" }) {
+function BookSummaryCard({ book, variant = "favorite" }: { book: Book; variant?: "favorite" | "rated" | "dropped" }) {
   return (
     <article className="book-row favorite-card">
       <Link href={`/libro/${book.$id}`} className="row-cover" aria-label={`Abrir ${book.title}`}>
@@ -54,10 +57,11 @@ function BookSummaryCard({ book, variant = "favorite" }: { book: Book; variant?:
       </Link>
       <div className="book-row-copy">
         <Link href={`/libro/${book.$id}`} className="book-title-link">{book.title}</Link>
-        {variant === "favorite" && <p>{book.authors.join(", ") || "Autor desconocido"}</p>}
+        {variant !== "rated" && <p>{book.authors.join(", ") || "Autor desconocido"}</p>}
         <div className="book-meta-inline">
           {variant === "rated" && <span>{book.finishedYear ? `Leído en ${book.finishedYear}` : "Sin año de lectura"}</span>}
           {variant === "favorite" && book.rating !== null && <span className="rating" aria-label={`${book.rating} de ${MAX_RATING} estrellas`}>★ {book.rating}/{MAX_RATING}</span>}
+          {variant === "dropped" && book.progress > 0 && <span>{book.progress} % leído</span>}
           {book.pageCount && <span>{book.pageCount} págs.</span>}
         </div>
         {book.botyYear && <BotyTag year={book.botyYear} />}
@@ -102,8 +106,26 @@ function Statistics() {
   const { anime, animeError, restoreAnime } = useAnime();
   const requestedTab = useSearchParams().get("tab");
   const tab: Tab = TABS.some((item) => item.id === requestedTab) ? (requestedTab as Tab) : "resumen";
+  const tabsRef = useRef<HTMLDivElement>(null);
   const exportMenuRef = useRef<HTMLDetailsElement>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
+
+  // En móvil las pestañas se deslizan en horizontal: al llegar con ?tab=… (p. ej. desde
+  // el aviso de BOTY), desplaza la barra para que la pestaña activa quede a la vista.
+  useEffect(() => {
+    const container = tabsRef.current;
+    if (!container) return;
+    const frame = requestAnimationFrame(() => {
+      const active = container.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+      if (!active) return;
+      const containerRect = container.getBoundingClientRect();
+      const activeRect = active.getBoundingClientRect();
+      if (activeRect.left >= containerRect.left && activeRect.right <= containerRect.right) return;
+      const target = container.scrollLeft + (activeRect.left - containerRect.left) - (container.clientWidth - activeRect.width) / 2;
+      container.scrollLeft = Math.max(0, target);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [tab]);
 
   useEffect(() => {
     function dismiss(event: PointerEvent | KeyboardEvent) {
@@ -154,6 +176,9 @@ function Statistics() {
 
   const completed = books.filter((book) => book.status === "read");
   const completedThisYear = completed.filter((book) => book.finishedYear === currentYear);
+  // Terminados = leídos + abandonados del año. Los abandonados no cuentan como leídos,
+  // pero sí como terminados y sus páginas leídas (hasta el progreso) suman en `pages`.
+  const finishedThisYear = books.filter((book) => (book.status === "read" || book.status === "dropped") && book.finishedYear === currentYear);
   // Páginas del año: lo registrado día a día + el resto de los libros terminados este año.
   const pages = pagesReadInYear(books, activity, currentYear);
   const rated = completedThisYear.filter((book) => book.rating !== null);
@@ -187,6 +212,12 @@ function Statistics() {
   function favoritesForYear(year: number) {
     return favorites.filter((book) => book.finishedYear === year);
   }
+
+  // Droppeds: libros abandonados, agrupados por año de abandono.
+  const dropped = books.filter((book) => book.status === "dropped").sort(sortByFinishedDesc);
+  const { byYear: droppedByYear, withoutYear: droppedWithoutYear } = groupByYear(dropped);
+  const droppedYears = [...droppedByYear.keys()].sort((a, b) => b - a);
+  const droppedCount = (list: Book[]) => `${list.length} abandonado${list.length === 1 ? "" : "s"}`;
 
   // Valoraciones: libros leídos con nota, agrupados por año de lectura (y, dentro, por estrellas).
   const { byYear: ratedByYear, withoutYear: ratedWithoutYear } = groupByYear(completed.filter((book) => book.rating !== null));
@@ -249,7 +280,7 @@ function Statistics() {
         </details>
       </section>
 
-      <div className="stats-tabs" role="tablist" aria-label="Vistas de estadísticas">
+      <div className="stats-tabs" role="tablist" aria-label="Vistas de estadísticas" ref={tabsRef}>
         {TABS.map((item) => (
           <button
             key={item.id}
@@ -267,7 +298,7 @@ function Statistics() {
       {tab === "resumen" && (
         <>
           <section className="stat-grid">
-            <article><span>Libros terminados</span><strong>{completedThisYear.length}</strong><small>en {currentYear}</small></article>
+            <article><span>Libros terminados</span><strong>{finishedThisYear.length}</strong><small>en {currentYear}</small></article>
             <article><span>Páginas leídas</span><strong>{pages.toLocaleString("es")}</strong><small>en {currentYear}, aproximadamente</small></article>
             <article><span>Puntuación media</span><strong>{average ? average.toFixed(1) : "—"}</strong><small>sobre 10</small></article>
             <article><span>Autor más leído</span><strong className="author-stat">{topAuthor?.[0] ?? "—"}</strong><small>{topAuthor ? `${topAuthor[1]} libros en ${currentYear}` : "sin datos este año"}</small></article>
@@ -281,7 +312,7 @@ function Statistics() {
               <LibraryStatusChart data={statusData} />
               <div className="status-legend">
                 <span className="to-read"><i />Quiero leer<strong>{statusCounts.toRead}</strong></span>
-                <span className="book-dropped"><i />Abandonados en {currentYear}<strong>{statusCounts.dropped}</strong></span>
+                <Link href="/estadisticas?tab=droppeds" className="book-dropped"><i />Abandonados en {currentYear}<strong>{statusCounts.dropped}</strong></Link>
                 <span className="read"><i />Leídos en {currentYear}<strong>{statusCounts.read}</strong></span>
               </div>
             </article>
@@ -368,6 +399,29 @@ function Statistics() {
               )}
             </div>
           ) : <div className="big-empty compact"><p>Cuando puntúes tus lecturas, se agruparán aquí por año.</p></div>}
+        </section>
+      )}
+
+      {tab === "droppeds" && (
+        <section className="favorites-panel">
+          <div className="section-title"><div><p className="eyebrow">Año a año</p><h2>Droppeds por año</h2></div></div>
+          {droppedYears.length || droppedWithoutYear.length ? (
+            <div className="year-groups">
+              {droppedYears.map((year) => {
+                const list = droppedByYear.get(year) ?? [];
+                return (
+                  <YearFold key={year} storageKey={DROPPEDS_FOLD_KEY} id={String(year)} title={String(year)} count={droppedCount(list)}>
+                    {list.map((book) => <BookSummaryCard key={book.$id} book={book} variant="dropped" />)}
+                  </YearFold>
+                );
+              })}
+              {droppedWithoutYear.length > 0 && (
+                <YearFold storageKey={DROPPEDS_FOLD_KEY} id="sin-anio" title="—" count={`Sin año · ${droppedCount(droppedWithoutYear)}`}>
+                  {droppedWithoutYear.map((book) => <BookSummaryCard key={book.$id} book={book} variant="dropped" />)}
+                </YearFold>
+              )}
+            </div>
+          ) : <div className="big-empty compact"><p>Cuando dejes un libro a medias, aparecerá aquí agrupado por año.</p></div>}
         </section>
       )}
 

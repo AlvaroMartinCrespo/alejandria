@@ -1,6 +1,7 @@
 "use client";
 
 import { useDeferredValue, useState } from "react";
+import Link from "next/link";
 import { BookRow } from "@/components/book-row";
 import { useLibrary } from "@/components/library-provider";
 import { LibrarySkeleton } from "@/components/library-skeleton";
@@ -94,14 +95,14 @@ export default function ReadBooksPage() {
           <section className="reading-summary" aria-label="Resumen de lecturas">
             <div className="section-title"><div><p className="eyebrow">En números</p><h2>Resumen</h2></div></div>
             <div className="reading-summary-table">
-              <div className="reading-summary-row head"><span>Año</span><span>Leídos</span><span>Abandonados</span><span>Favoritos</span></div>
+              <div className="reading-summary-row head"><span>Año</span><span>Leídos</span><span><Link href="/estadisticas?tab=droppeds">Abandonados</Link></span><span>Favoritos</span></div>
               {summary.map((row) => (
                 <div className="reading-summary-row" key={row.year}>
-                  <strong>{row.year}</strong><span>{row.read}</span><span className="dropped">{row.dropped}</span><span className="fav">{row.favorites}</span>
+                  <strong>{row.year}</strong><span>{row.read}</span><Link className="dropped" href="/estadisticas?tab=droppeds" aria-label={`Ver libros abandonados${row.dropped ? `: ${row.dropped}` : ""}`}>{row.dropped}</Link><span className="fav">{row.favorites}</span>
                 </div>
               ))}
               <div className="reading-summary-row total">
-                <strong>Total</strong><span>{totalRead}</span><span className="dropped">{totalDropped}</span><span className="fav">{totalFavorites}</span>
+                <strong>Total</strong><span>{totalRead}</span><Link className="dropped" href="/estadisticas?tab=droppeds" aria-label={`Ver libros abandonados: ${totalDropped}`}>{totalDropped}</Link><span className="fav">{totalFavorites}</span>
               </div>
             </div>
           </section>

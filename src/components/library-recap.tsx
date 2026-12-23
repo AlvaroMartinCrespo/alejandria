@@ -45,7 +45,7 @@ import type { Book, Collection } from "@/types/book";
 
 const RECAP_FOLD_KEY = "alejandria-open-recap-years-v1";
 
-type Fact = { label: string; content: ReactNode };
+type Fact = { label: string; content: ReactNode; labelHref?: string };
 
 /** Datos de fuera de los libros leídos que enriquecen el recap (historial, pendientes, carpetas…). */
 type RecapContext = {
@@ -97,7 +97,7 @@ function ratedBooks(books: Book[], rating: number | null) {
   );
 }
 
-/** Lista breve de abandonados con enlace al archivo si hay más de tres. */
+/** Lista breve de abandonados con enlace a la pestaña Droppeds si hay más de tres. */
 function DroppedBooks({ books }: { books: Book[] }) {
   const sorted = [...books].sort((a, b) => a.title.localeCompare(b.title, "es"));
   const shown = sorted.slice(0, 3);
@@ -110,7 +110,7 @@ function DroppedBooks({ books }: { books: Book[] }) {
           <BookLink book={book} />
         </span>
       ))}
-      {rest > 0 && <> y <Link href="/leidos">{plural(rest, "más", "más")}</Link></>}
+      {rest > 0 && <> y <Link href="/estadisticas?tab=droppeds">{plural(rest, "más", "más")}</Link></>}
       <em> · {plural(sorted.length, "sin terminar", "sin terminar")}</em>
     </>
   );
@@ -170,7 +170,7 @@ function commonFacts(stats: RecapStats, books: Book[]): Fact[] {
   }
   const dropped = books.filter((book) => book.status === "dropped");
   if (dropped.length) {
-    facts.push({ label: "Abandonados", content: <DroppedBooks books={dropped} /> });
+    facts.push({ label: "Abandonados", labelHref: "/estadisticas?tab=droppeds", content: <DroppedBooks books={dropped} /> });
   }
   return facts;
 }
@@ -516,7 +516,7 @@ function FactList({ facts, title, tone }: { facts: Fact[]; title?: string; tone?
       <ul className="recap-facts" data-tone={tone}>
         {facts.map((fact) => (
           <li key={fact.label}>
-            <span>{fact.label}</span>
+            {fact.labelHref ? <Link href={fact.labelHref}>{fact.label}</Link> : <span>{fact.label}</span>}
             <p>{fact.content}</p>
           </li>
         ))}
@@ -571,11 +571,11 @@ function StatCards({ stats, extra }: { stats: RecapStats; extra: { label: string
     <div className="recap-grid">
       <article><span>Libros leídos</span><strong>{stats.count.toLocaleString("es")}</strong><small>terminados</small></article>
       {stats.dropped > 0 && (
-        <article className="dropped">
+        <Link href="/estadisticas?tab=droppeds" className="recap-card recap-card-dropped">
           <span>Abandonados</span>
           <strong>{stats.dropped.toLocaleString("es")}</strong>
           <small>{stats.droppedPages > 0 ? `${stats.droppedPages.toLocaleString("es")} págs. leídas` : "sin páginas"}</small>
-        </article>
+        </Link>
       )}
       <article>
         <span>Páginas</span>
@@ -695,7 +695,7 @@ function totalFacts(books: Book[], stats: RecapStats): Fact[] {
               {bestByPages.year}
               <em>
                 {" "}· {bestByPages.pages.toLocaleString("es")} páginas en {plural(bestByPages.books, "libro", "libros")}
-                {bestByPages.dropped > 0 ? ` y ${plural(bestByPages.dropped, "abandonado", "abandonados")}` : ""}
+                {bestByPages.dropped > 0 ? <> y <Link href="/estadisticas?tab=droppeds">{plural(bestByPages.dropped, "abandonado", "abandonados")}</Link></> : ""}
               </em>
             </>
           ),

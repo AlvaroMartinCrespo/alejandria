@@ -130,7 +130,7 @@ export function pagesReadInYear(books: Book[], activity: ReadingLogEntry[], year
       total += Math.max(0, book.pageCount - logged);
     } else if (book.status === "dropped" && book.finishedYear === year) {
       // Un libro abandonado cuenta las páginas que llegó a leer (su progreso),
-      // pero no se da por terminado.
+      // aunque no cuenta como leído.
       const readPages = Math.round(((book.progress ?? 0) / 100) * book.pageCount);
       total += Math.max(0, readPages - logged);
     }

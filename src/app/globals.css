@@ -2518,13 +2518,18 @@ textarea::placeholder {
   gap: 14px;
 }
 
-.status-legend > span {
+.status-legend > span,
+.status-legend > a {
   display: grid;
   grid-template-columns: 9px 1fr auto;
   align-items: center;
   gap: 9px;
   color: var(--muted);
   font-size: 11px;
+}
+
+.status-legend > a:hover {
+  color: var(--ink);
 }
 
 .status-legend i {
@@ -4805,7 +4810,8 @@ textarea::placeholder {
   background: var(--line);
 }
 
-.recap-grid article {
+.recap-grid article,
+.recap-grid .recap-card {
   display: flex;
   min-height: 118px;
   flex-direction: column;
@@ -4816,6 +4822,7 @@ textarea::placeholder {
 }
 
 .recap-grid article > span,
+.recap-grid .recap-card > span,
 .recap-grid small {
   color: var(--subtle);
   font-size: 10px;
@@ -4830,8 +4837,24 @@ textarea::placeholder {
   font-weight: 400;
 }
 
-.recap-grid article.dropped strong {
+.recap-grid article.dropped strong,
+.recap-grid .recap-card-dropped strong {
   color: var(--dropped);
+}
+
+.recap-grid .recap-card {
+  color: inherit;
+  text-decoration: none;
+  transition: background .18s;
+}
+
+.recap-grid .recap-card:hover,
+.recap-grid .recap-card:focus-visible {
+  background: var(--raised);
+}
+
+.recap-grid .recap-card:focus-visible {
+  outline-offset: -2px;
 }
 
 .recap-facts {
@@ -4856,6 +4879,13 @@ textarea::placeholder {
 .recap-facts li > span {
   padding-top: 3px;
   color: var(--subtle);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.recap-facts li > a {
+  padding-top: 3px;
   font-size: 10px;
   font-weight: 700;
   text-transform: uppercase;
@@ -4971,7 +5001,8 @@ textarea::placeholder {
     grid-template-columns: repeat(2, 1fr);
   }
 
-  .recap-grid article {
+  .recap-grid article,
+  .recap-grid .recap-card {
     min-height: 100px;
     padding: 14px;
   }
@@ -5184,8 +5215,10 @@ textarea::placeholder {
 .bar-column,
 .app-footer,
 .recap-grid article > span,
+.recap-grid .recap-card > span,
 .recap-grid small,
 .recap-facts li > span,
+.recap-facts li > a,
 .recap-subtitle,
 .anime-year-label small,
 .author-list li em,
@@ -6392,4 +6425,16 @@ svg.lucide:not([stroke-width="3"]) {
 
 .reading-summary-row .dropped {
   color: var(--dropped);
+}
+
+.reading-summary-row a.dropped:hover {
+  text-decoration: underline;
+}
+
+.reading-summary-row.head a {
+  color: inherit;
+}
+
+.reading-summary-row.head a:hover {
+  color: var(--ink);
 }
