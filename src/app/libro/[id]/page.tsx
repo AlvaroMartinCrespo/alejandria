@@ -73,7 +73,7 @@ export default function BookDetailPage() {
           <div className="detail-chips">
             {book.status === "read"
               ? <Hanko kind="read" size="lg" animate />
-              : <span className={`status-chip ${book.status}`}>{STATUS_LABELS[book.status]}</span>}
+              : <span className={`status-chip book-status-chip ${book.status}`}>{STATUS_LABELS[book.status]}</span>}
             {book.favorite && <Hanko kind="favorite" size="lg" animate />}
             {crownedYear && <BotyBadge size="lg" animate label={`${BOTY_LABEL} ${crownedYear}`} />}
           </div>
@@ -120,12 +120,12 @@ export default function BookDetailPage() {
         <NumberField key={`year-${book.$id}`} label="Publicado" placeholder="Año" min={0} max={3000} value={book.publishedYear} disabled={!editing} status={status} fieldKey="publishedYear" onCommit={(value) => updateBook(book.$id, { publishedYear: value })} />
         <NumberField key={`pages-${book.$id}`} label="Extensión" placeholder="Páginas" min={0} max={100000} value={book.pageCount} disabled={!editing} status={status} fieldKey="pageCount" onCommit={(value) => updateBook(book.$id, { pageCount: value })} />
         <div className="rating-fact"><span>Tu puntuación <SaveIndicator state={status.stateOf("rating")} /></span><div>{RATING_VALUES.map((rating) => <button key={rating} disabled={!editing} className={(book.rating ?? 0) >= rating ? "selected" : ""} onClick={() => void save("rating", { rating: book.rating === rating ? null : rating })} aria-label={`${rating} estrellas`}>★</button>)}{book.rating !== null && <button disabled={!editing} className="rating-clear" onClick={() => void save("rating", { rating: null })} aria-label="Quitar puntuación" title="Quitar puntuación">×</button>}</div></div>
-        {book.status === "read" && (
+        {(book.status === "read" || book.status === "dropped") && (
           <div className="finished-fact">
-            <span>Terminado en <SaveIndicator state={status.stateOf("finishedYear")} /><SaveIndicator state={status.stateOf("finishedMonth")} /></span>
+            <span>{book.status === "read" ? "Terminado en" : "Abandonado en"} <SaveIndicator state={status.stateOf("finishedYear")} />{book.status === "read" && <SaveIndicator state={status.stateOf("finishedMonth")} />}</span>
             <div className="finished-inputs">
-              <NumberField key={`finished-${book.$id}`} bare label="Año de finalización" min={1900} max={2100} value={book.finishedYear ?? new Date().getFullYear()} disabled={!editing} status={status} fieldKey="finishedYear" required onCommit={(value) => updateBook(book.$id, { finishedYear: value })} />
-              <select aria-label="Mes de finalización" disabled={!editing} value={book.finishedMonth ?? ""} onChange={(event) => void save("finishedMonth", { finishedMonth: event.target.value ? Number(event.target.value) : null })}><option value="">Mes</option>{MONTH_NAMES.map((name, index) => <option key={name} value={index + 1}>{name}</option>)}</select>
+              <NumberField key={`finished-${book.$id}`} bare label={book.status === "read" ? "Año de finalización" : "Año de abandono"} min={1900} max={2100} value={book.finishedYear ?? new Date().getFullYear()} disabled={!editing} status={status} fieldKey="finishedYear" required onCommit={(value) => updateBook(book.$id, { finishedYear: value })} />
+              {book.status === "read" && <select aria-label="Mes de finalización" disabled={!editing} value={book.finishedMonth ?? ""} onChange={(event) => void save("finishedMonth", { finishedMonth: event.target.value ? Number(event.target.value) : null })}><option value="">Mes</option>{MONTH_NAMES.map((name, index) => <option key={name} value={index + 1}>{name}</option>)}</select>}
             </div>
           </div>
         )}

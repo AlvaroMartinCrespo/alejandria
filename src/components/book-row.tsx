@@ -55,9 +55,12 @@ export function BookRow({
         </Link>
         <p>{book.authors.join(", ") || "Autor desconocido"}</p>
         <div className="book-meta-inline">
+          {hideStatus && book.status === "dropped" && (
+            <span className="status-chip book-status-chip dropped book-dropped-tag">{STATUS_LABELS.dropped}</span>
+          )}
           {book.publishedYear && <span>{book.publishedYear}</span>}
           {book.pageCount && <span>{book.pageCount} págs.</span>}
-          {book.rating !== null && <span className="rating">★ {book.rating}</span>}
+          {book.status !== "dropped" && book.rating !== null && <span className="rating">★ {book.rating}</span>}
         </div>
         {book.botyYear && <BotyTag year={book.botyYear} />}
       </div>
@@ -71,7 +74,7 @@ export function BookRow({
       >
         <span className="favorite-seal" aria-hidden="true"><Hanko kind="favorite" size="sm" label="" /></span>
       </button>
-      {hideStatus ? null : editing ? <details className={`status-control ${book.status}`}>
+      {hideStatus ? null : editing ? <details className={`status-control book-status-chip ${book.status}`}>
         <summary aria-label={`Cambiar estado de ${book.title}`}>
           <i className="status-dot" aria-hidden="true" />
           <span>{STATUS_LABELS[book.status]}</span>
@@ -83,7 +86,7 @@ export function BookRow({
             .map(([value, label]) => (
               <button
                 key={value}
-                className={`status-option ${value}`}
+                className={`status-option book-status-chip ${value}`}
                 onClick={(event) => {
                   event.currentTarget.closest("details")?.removeAttribute("open");
                   void setStatus(book.$id, value).catch(() => undefined);
@@ -93,7 +96,7 @@ export function BookRow({
               </button>
             ))}
         </div>
-      </details> : <span className={`status-control status-locked ${book.status}`}><i className="status-dot" aria-hidden="true" /><span>{STATUS_LABELS[book.status]}</span></span>}
+      </details> : <span className={`status-control status-locked book-status-chip ${book.status}`}><i className="status-dot" aria-hidden="true" /><span>{STATUS_LABELS[book.status]}</span></span>}
       {sortable && editing && !overlay && (
         <details className="move-control">
           <summary aria-label={`Mover ${book.title} a una carpeta`} title="Mover a..."><FolderInput size={16} aria-hidden="true" /></summary>

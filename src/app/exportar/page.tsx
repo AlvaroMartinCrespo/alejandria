@@ -14,7 +14,7 @@ import { habitInsights } from "@/lib/recap-insights";
 import type { Anime, AnimeStatus } from "@/types/anime";
 import type { Book, BookStatus } from "@/types/book";
 
-const GROUPS: BookStatus[] = ["reading", "read"];
+const GROUPS: BookStatus[] = ["reading", "read", "dropped"];
 const ANIME_GROUPS: AnimeStatus[] = ["watching", "to_watch", "on_hold", "watched", "dropped"];
 const NOTE_LIMIT = 180;
 
@@ -50,6 +50,7 @@ const BOOK_COLUMNS: Record<string, Column> = {
   read: { title: "Título", authors: "Autor", when: "Terminado", size: "Págs.", rating: "Nota" },
   reading: { title: "Título", authors: "Autor", when: "Progreso", size: "Págs.", rating: "Nota" },
   to_read: { title: "Título", authors: "Autor", when: "Publicado", size: "Págs.", rating: "Nota" },
+  dropped: { title: "Título", authors: "Autor", when: "Abandonado", size: "Págs.", rating: "Nota" },
   favorite: { title: "Título", authors: "Autor", when: "Terminado", size: "Págs.", rating: "Nota" },
 };
 
@@ -72,7 +73,7 @@ function BookRow({ book, mode }: { book: Book; mode: string }) {
       <span>{book.authors.join(", ") || "Autor desconocido"}</span>
       <span className="num">{when}</span>
       <span className="num">{book.pageCount ?? "—"}</span>
-      <span className="num">{ratingText(book.rating)}</span>
+      <span className="num">{mode === "dropped" ? "—" : ratingText(book.rating)}</span>
     </div>
   );
 }

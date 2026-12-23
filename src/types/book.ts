@@ -2,7 +2,7 @@ import type { ReadingLogEntry } from "@/types/activity";
 import type { Anime } from "@/types/anime";
 
 /** Estados mutuamente excluyentes dentro del recorrido de lectura. */
-export type BookStatus = "to_read" | "reading" | "read";
+export type BookStatus = "to_read" | "reading" | "read" | "dropped";
 
 /**
  * Modelo de un libro, tal y como lo utiliza la aplicación.

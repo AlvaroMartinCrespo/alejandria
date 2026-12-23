@@ -70,6 +70,24 @@ test("páginas del año: libro terminado no cuenta dos veces lo ya registrado", 
   assert.equal(pagesReadInYear([{ ...done, finishedYear: 2025 }], [entry("d", "2026-01-05", 50, 60)], 2026), 20);
 });
 
+test("páginas del año: libro abandonado cuenta lo leído hasta su progreso, sin duplicar", () => {
+  const entry = (bookId, day, from, to) => ({ $id: `${bookId}-${day}`, bookId, day, events: ["progress"], progressFrom: from, progressTo: to });
+  const dropped = { $id: "x", status: "dropped", pageCount: 200, finishedYear: 2026, progress: 50 };
+  // 40 págs registradas este año y progreso final del 50 % (100 págs): completa las 60 restantes.
+  assert.equal(pagesReadInYear([dropped], [entry("x", "2026-03-01", 0, 20)], 2026), 100);
+  // sin historial: cuenta las páginas del progreso alcanzado.
+  assert.equal(pagesReadInYear([dropped], [], 2026), 100);
+  // abandonado otro año: solo cuenta lo registrado este año.
+  assert.equal(pagesReadInYear([{ ...dropped, finishedYear: 2025 }], [entry("x", "2026-01-05", 0, 10)], 2026), 20);
+  // un libro en curso no añade páginas no registradas.
+  assert.equal(pagesReadInYear([{ ...dropped, status: "reading", finishedYear: null }], [entry("x", "2026-01-05", 0, 10)], 2026), 20);
+});
+
+test("cambio a Abandonado registra status sin finished", () => {
+  const d = describeChange({ status: "reading", progress: 80 }, { status: "dropped" });
+  assert.deepEqual(d.events, ["status"]);
+});
+
 test("cambio a Leyendo registra started + status", () => {
   const d = describeChange({ status: "to_read", progress: 0 }, { status: "reading" });
   assert.deepEqual(d.events, ["status", "started"]);

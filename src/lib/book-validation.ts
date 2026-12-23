@@ -2,7 +2,7 @@ import { validBotyYear } from "@/lib/boty";
 import { MAX_RATING } from "@/lib/rating";
 import type { Book, BookStatus, Collection, GoogleBookResult } from "@/types/book";
 
-const STATUSES = new Set<BookStatus>(["to_read", "reading", "read"]);
+const STATUSES = new Set<BookStatus>(["to_read", "reading", "read", "dropped"]);
 
 function optionalInteger(value: unknown, minimum = 0, maximum = Number.MAX_SAFE_INTEGER) {
   if (value === null || value === undefined) return null;

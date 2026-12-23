@@ -6,6 +6,7 @@ import { useLibrary } from "@/components/library-provider";
 import { LibrarySkeleton } from "@/components/library-skeleton";
 import { YearFold } from "@/components/year-fold";
 import { compareRecentlyRead, lastFinishedDays } from "@/lib/reading-activity";
+import type { Book } from "@/types/book";
 
 type Sort = "recent" | "rating" | "author";
 
@@ -18,29 +19,44 @@ export default function ReadBooksPage() {
   // Día en que se terminó cada libro (según el calendario); sirve para el orden «Más recientes».
   const finishedDays = lastFinishedDays(activity);
   const deferredQuery = useDeferredValue(query.toLocaleLowerCase("es"));
-  const filtered = books
-    .filter((book) => book.status === "read")
+  const yearOf = (book: Book) => book.finishedYear ?? new Date().getFullYear();
+  const allRead = books.filter((book) => book.status === "read");
+  const allDropped = books.filter((book) => book.status === "dropped");
+  // El archivo reúne lecturas terminadas y abandonadas; solo las primeras cuentan como leídas.
+  const archive = [...allRead, ...allDropped];
+  const filtered = archive
     .filter((book) => `${book.title} ${book.authors.join(" ")}`.toLocaleLowerCase("es").includes(deferredQuery));
-  const years = Array.from(new Set(filtered.map((book) => book.finishedYear ?? new Date().getFullYear())))
+  const filteredRead = filtered.filter((book) => book.status === "read").length;
+  const years = Array.from(new Set(filtered.map(yearOf)))
     .sort((a, b) => b - a);
   // Resumen global: no depende de la búsqueda.
-  const allRead = books.filter((book) => book.status === "read");
-  const summary = Array.from(new Set(allRead.map((book) => book.finishedYear ?? new Date().getFullYear())))
+  const summary = Array.from(new Set(archive.map(yearOf)))
     .sort((a, b) => b - a)
     .map((year) => {
-      const inYear = allRead.filter((book) => (book.finishedYear ?? new Date().getFullYear()) === year);
-      return { year, read: inYear.length, favorites: inYear.filter((book) => book.favorite).length };
+      const inYear = archive.filter((book) => yearOf(book) === year);
+      const readInYear = inYear.filter((book) => book.status === "read");
+      return {
+        year,
+        read: readInYear.length,
+        dropped: inYear.filter((book) => book.status === "dropped").length,
+        favorites: readInYear.filter((book) => book.favorite).length,
+      };
     });
   const totalRead = allRead.length;
+  const totalDropped = allDropped.length;
   const totalFavorites = allRead.filter((book) => book.favorite).length;
   // Con una búsqueda activa se abren los años para que se vean las coincidencias.
   const searching = deferredQuery.trim().length > 0;
 
   function booksForYear(year: number) {
     return filtered
-      .filter((book) => (book.finishedYear ?? new Date().getFullYear()) === year)
+      .filter((book) => yearOf(book) === year)
       .sort((a, b) => {
-        if (sort === "rating") return (b.rating ?? 0) - (a.rating ?? 0);
+        if (sort === "rating") {
+          const left = a.status === "dropped" ? 0 : (a.rating ?? 0);
+          const right = b.status === "dropped" ? 0 : (b.rating ?? 0);
+          return right - left;
+        }
         if (sort === "author") return (a.authors[0] ?? "").localeCompare(b.authors[0] ?? "", "es");
         return compareRecentlyRead(a, b, finishedDays);
       });
@@ -50,7 +66,7 @@ export default function ReadBooksPage() {
     <>
       <section className="page-heading archive-heading">
         <div><p className="eyebrow">Archivo personal</p><h1>Libros leídos</h1></div>
-        <p className="heading-note">{filtered.length} historias terminadas y contando.</p>
+        <p className="heading-note">{filteredRead} historias terminadas y contando.</p>
       </section>
       <div className="filter-bar">
         <label className="search-field"><span>⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Título o autor" /></label>
@@ -78,19 +94,19 @@ export default function ReadBooksPage() {
           <section className="reading-summary" aria-label="Resumen de lecturas">
             <div className="section-title"><div><p className="eyebrow">En números</p><h2>Resumen</h2></div></div>
             <div className="reading-summary-table">
-              <div className="reading-summary-row head"><span>Año</span><span>Leídos</span><span>Favoritos</span></div>
+              <div className="reading-summary-row head"><span>Año</span><span>Leídos</span><span>Abandonados</span><span>Favoritos</span></div>
               {summary.map((row) => (
                 <div className="reading-summary-row" key={row.year}>
-                  <strong>{row.year}</strong><span>{row.read}</span><span className="fav">{row.favorites}</span>
+                  <strong>{row.year}</strong><span>{row.read}</span><span className="dropped">{row.dropped}</span><span className="fav">{row.favorites}</span>
                 </div>
               ))}
               <div className="reading-summary-row total">
-                <strong>Total</strong><span>{totalRead}</span><span className="fav">{totalFavorites}</span>
+                <strong>Total</strong><span>{totalRead}</span><span className="dropped">{totalDropped}</span><span className="fav">{totalFavorites}</span>
               </div>
             </div>
           </section>
         </>
-      ) : <div className="big-empty"><strong>Aún no hay libros en este archivo.</strong><p>Marca una lectura como “Leído” y aparecerá agrupada por año.</p></div>}
+      ) : <div className="big-empty"><strong>Aún no hay libros en este archivo.</strong><p>Marca una lectura como “Leído” o “Abandonado” y aparecerá agrupada por año.</p></div>}
     </>
   );
 }

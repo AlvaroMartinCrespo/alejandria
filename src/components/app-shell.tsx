@@ -195,7 +195,7 @@ function ShellContent({ children }: { children: ReactNode }) {
                   <span><strong>{book.title}</strong><small>{book.authors.join(", ")}</small></span>
                   {book.status === "read"
                     ? <Hanko kind="read" size="sm" />
-                    : <em className={`status-chip ${book.status}`}>{STATUS_LABELS[book.status]}</em>}
+                    : <em className={`status-chip book-status-chip ${book.status}`}>{STATUS_LABELS[book.status]}</em>}
                 </Link>
               ))}
               {animeResults.map((item) => (

@@ -5,6 +5,7 @@ export const STATUS_LABELS: Record<BookStatus, string> = {
   to_read: "Quiero leer",
   reading: "Leyendo",
   read: "Leído",
+  dropped: "Abandonado",
 };
 
 type BookInput = Omit<Partial<Book>, "status"> & {

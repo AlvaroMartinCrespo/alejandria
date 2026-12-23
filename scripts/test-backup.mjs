@@ -76,6 +76,18 @@ test("finishedMonth fuera de rango se rechaza", () => {
   assert.throws(() => parseAnimeBackup({ anime: [anime({ finishedMonth: 0 })] }));
 });
 
+test("estado dropped y su nota se exportan y restauran", () => {
+  const raw = JSON.parse(JSON.stringify(buildLibraryBackup({
+    ...source(),
+    books: [book({ status: "dropped", finishedYear: 2026, finishedMonth: null, rating: 5 })],
+  })));
+  const [restored] = parseBookBackup(raw).books;
+  assert.equal(restored.status, "dropped");
+  assert.equal(restored.finishedYear, 2026);
+  assert.equal(restored.finishedMonth, null);
+  assert.equal(restored.rating, 5);
+});
+
 test("`omitted` marca una copia incompleta", () => {
   const backup = buildLibraryBackup({ ...source(), activity: [], marks: [], omitted: ["activity", "marks"] });
   assert.deepEqual(backup.omitted, ["activity", "marks"]);

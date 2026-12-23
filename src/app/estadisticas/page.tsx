@@ -165,6 +165,7 @@ function Statistics() {
   const topAuthor = Object.entries(authorCounts).sort((a, b) => b[1] - a[1])[0];
   const statusCounts = {
     toRead: books.filter((book) => book.status === "to_read").length,
+    dropped: books.filter((book) => book.status === "dropped" && book.finishedYear === currentYear).length,
     read: completedThisYear.length,
   };
   const ratingCounts = RATING_VALUES_DESC.map((rating) => ({
@@ -175,6 +176,7 @@ function Statistics() {
   const monthlyData = MONTH_SHORT.map((month, index) => ({ month, label: `${MONTH_NAMES[index]} ${currentYear}`, count: monthly.counts[index] }));
   const statusData = [
     { name: "Quiero leer", value: statusCounts.toRead, color: "#e9bb58" },
+    { name: `Abandonados en ${currentYear}`, value: statusCounts.dropped, color: "#a78bd8" },
     { name: `Leídos en ${currentYear}`, value: statusCounts.read, color: "#ff735d" },
   ];
 
@@ -279,6 +281,7 @@ function Statistics() {
               <LibraryStatusChart data={statusData} />
               <div className="status-legend">
                 <span className="to-read"><i />Quiero leer<strong>{statusCounts.toRead}</strong></span>
+                <span className="book-dropped"><i />Abandonados en {currentYear}<strong>{statusCounts.dropped}</strong></span>
                 <span className="read"><i />Leídos en {currentYear}<strong>{statusCounts.read}</strong></span>
               </div>
             </article>

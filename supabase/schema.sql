@@ -9,7 +9,7 @@ create table if not exists public.books (
   published_year integer check (published_year between 0 and 3000),
   page_count integer check (page_count between 0 and 100000),
   synopsis text not null default '' check (char_length(synopsis) <= 20000),
-  status text not null default 'to_read' check (status in ('to_read', 'reading', 'read')),
+  status text not null default 'to_read' check (status in ('to_read', 'reading', 'read', 'dropped')),
   favorite boolean not null default false,
   sort_order bigint check (sort_order >= 0),
   rating smallint check (rating between 0 and 10),

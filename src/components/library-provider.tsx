@@ -127,12 +127,14 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   }
 
   const loadLibrary = useEffectEvent(async () => {
+    // Ambos viajes salen a la vez; si los libros fallan, se cae al modo local sin esperar al historial.
+    const historyPromise = fetchActivity();
     try {
       const response = await fetch("/api/books", { cache: "no-store" });
       if (!response.ok) throw new Error("Supabase no está configurado");
       const data = (await response.json()) as { books: Book[]; collections: Collection[] };
       // El historial es opcional: si falta la migración, la app sigue funcionando.
-      const history = await fetchActivity();
+      const history = await historyPromise;
       startTransition(() => {
         setBooks(data.books.map(normalizeBook));
         setCollections(data.collections);
@@ -232,10 +234,12 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     if (inflightWritesRef.current > 0 || isTypingInField()) return;
     const epoch = writeEpochRef.current;
     try {
-      const response = await fetch("/api/books", { cache: "no-store" });
+      const [response, history] = await Promise.all([
+        fetch("/api/books", { cache: "no-store" }),
+        fetchActivity(),
+      ]);
       if (!response.ok) return;
       const data = (await response.json()) as { books: Book[]; collections: Collection[] };
-      const history = await fetchActivity();
       // Si durante la petición hubo un cambio propio, esta respuesta puede ser anterior a él.
       if (epoch !== writeEpochRef.current || inflightWritesRef.current > 0 || isTypingInField()) return;
       const nextBooks = data.books.map(normalizeBook);
@@ -482,9 +486,11 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   }
 
   async function setStatus(id: string, status: BookStatus) {
+    // «Dropped» también guarda el año en que se abandonó para el archivo y las stats,
+    // pero no el mes: no es una lectura terminada.
     const changes: BookChanges = {
       status,
-      finishedYear: status === "read" ? new Date().getFullYear() : null,
+      finishedYear: status === "read" || status === "dropped" ? new Date().getFullYear() : null,
       finishedMonth: status === "read" ? new Date().getMonth() + 1 : null,
       order: status === "to_read" ? Date.now() : null,
       collectionId: null,

@@ -124,8 +124,15 @@ export function pagesReadInYear(books: Book[], activity: ReadingLogEntry[], year
   let total = 0;
   for (const book of books) {
     total += loggedInYear.get(book.$id) ?? 0;
-    if (book.status === "read" && book.finishedYear === year && book.pageCount && book.pageCount > 0) {
-      total += Math.max(0, book.pageCount - (loggedTotal.get(book.$id) ?? 0));
+    if (!book.pageCount || book.pageCount <= 0) continue;
+    const logged = loggedTotal.get(book.$id) ?? 0;
+    if (book.status === "read" && book.finishedYear === year) {
+      total += Math.max(0, book.pageCount - logged);
+    } else if (book.status === "dropped" && book.finishedYear === year) {
+      // Un libro abandonado cuenta las páginas que llegó a leer (su progreso),
+      // pero no se da por terminado.
+      const readPages = Math.round(((book.progress ?? 0) / 100) * book.pageCount);
+      total += Math.max(0, readPages - logged);
     }
   }
   return total;
