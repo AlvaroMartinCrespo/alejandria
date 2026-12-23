@@ -9,9 +9,13 @@ export const PAGES_PER_HOUR = 40;
 
 export interface RecapStats {
   count: number;
-  /** Páginas sumadas (solo libros con `pageCount`). */
+  /** Libros abandonados incluidos en el recap. */
+  dropped: number;
+  /** Páginas leídas de los libros abandonados, según su progreso. */
+  droppedPages: number;
+  /** Páginas sumadas: las de libros leídos y las leídas de los abandonados. */
   pages: number;
-  /** Libros leídos que no tienen número de páginas registrado. */
+  /** Libros sin número de páginas registrado (leídos o abandonados). */
   withoutPages: number;
   averageRating: number | null;
   ratedCount: number;
@@ -62,10 +66,17 @@ export function readingHours(pages: number) {
 }
 
 export function computeRecap(books: Book[]): RecapStats {
-  const count = books.length;
-  const withPages = books.filter((book) => (book.pageCount ?? 0) > 0);
-  const pages = withPages.reduce((sum, book) => sum + (book.pageCount ?? 0), 0);
-  const rated = books.filter((book) => book.rating !== null);
+  const readBooks = books.filter((book) => book.status === "read");
+  const droppedBooks = books.filter((book) => book.status === "dropped");
+  const count = readBooks.length;
+  const withPages = readBooks.filter((book) => (book.pageCount ?? 0) > 0);
+  const droppedWithPages = droppedBooks.filter((book) => (book.pageCount ?? 0) > 0);
+  const droppedPages = droppedWithPages.reduce((sum, book) => {
+    const progress = Math.min(100, Math.max(0, book.progress ?? 0));
+    return sum + Math.round((progress / 100) * (book.pageCount ?? 0));
+  }, 0);
+  const pages = withPages.reduce((sum, book) => sum + (book.pageCount ?? 0), 0) + droppedPages;
+  const rated = readBooks.filter((book) => book.rating !== null);
   const averageRating = rated.length
     ? rated.reduce((sum, book) => sum + (book.rating ?? 0), 0) / rated.length
     : null;
@@ -76,13 +87,13 @@ export function computeRecap(books: Book[]): RecapStats {
   const worstCandidate = rated.length ? Math.min(...rated.map((book) => book.rating ?? 0)) : null;
   const worstRating = worstCandidate !== null && worstCandidate !== bestRating ? worstCandidate : null;
 
-  const authorCounts = books.flatMap((book) => book.authors).reduce<Record<string, number>>((counts, author) => {
+  const authorCounts = readBooks.flatMap((book) => book.authors).reduce<Record<string, number>>((counts, author) => {
     counts[author] = (counts[author] ?? 0) + 1;
     return counts;
   }, {});
   const authorRanking = Object.entries(authorCounts).sort((a, b) => b[1] - a[1]);
 
-  const published = books.filter((book) => book.publishedYear);
+  const published = readBooks.filter((book) => book.publishedYear);
   const oldest = published.length
     ? [...published].sort((a, b) => (a.publishedYear ?? 0) - (b.publishedYear ?? 0))[0]
     : null;
@@ -95,16 +106,19 @@ export function computeRecap(books: Book[]): RecapStats {
     .map(([decade, total]) => [Number(decade), total] as [number, number])
     .sort((a, b) => b[1] - a[1] || b[0] - a[0]);
 
+  const withPagesCount = withPages.length + droppedWithPages.length;
   return {
     count,
+    dropped: droppedBooks.length,
+    droppedPages,
     pages,
-    withoutPages: count - withPages.length,
+    withoutPages: readBooks.length - withPages.length + droppedBooks.length - droppedWithPages.length,
     averageRating,
     ratedCount: rated.length,
-    favorites: books.filter((book) => book.favorite).length,
+    favorites: readBooks.filter((book) => book.favorite).length,
     hours,
     days: hours / 24,
-    averagePages: withPages.length ? Math.round(pages / withPages.length) : null,
+    averagePages: withPagesCount ? Math.round(pages / withPagesCount) : null,
     longest: byPagesDesc[0] ?? null,
     shortest: byPagesDesc.length > 1 ? byPagesDesc[byPagesDesc.length - 1] : null,
     best: bestRating === null ? [] : rated.filter((book) => book.rating === bestRating),

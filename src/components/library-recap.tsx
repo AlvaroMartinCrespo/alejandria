@@ -97,6 +97,25 @@ function ratedBooks(books: Book[], rating: number | null) {
   );
 }
 
+/** Lista breve de abandonados con enlace al archivo si hay más de tres. */
+function DroppedBooks({ books }: { books: Book[] }) {
+  const sorted = [...books].sort((a, b) => a.title.localeCompare(b.title, "es"));
+  const shown = sorted.slice(0, 3);
+  const rest = sorted.length - shown.length;
+  return (
+    <>
+      {shown.map((book, index) => (
+        <span key={book.$id}>
+          {index > 0 && ", "}
+          <BookLink book={book} />
+        </span>
+      ))}
+      {rest > 0 && <> y <Link href="/leidos">{plural(rest, "más", "más")}</Link></>}
+      <em> · {plural(sorted.length, "sin terminar", "sin terminar")}</em>
+    </>
+  );
+}
+
 /** Hechos curiosos comunes a un año y al total. */
 function commonFacts(stats: RecapStats, books: Book[]): Fact[] {
   const facts: Fact[] = [];
@@ -115,6 +134,7 @@ function commonFacts(stats: RecapStats, books: Book[]): Fact[] {
   }
   if (stats.topAuthor) {
     const [author, total] = stats.topAuthor;
+    const readByAuthor = booksByAuthor(books.filter((book) => book.status === "read"), author);
     facts.push({
       label: "Autores",
       content: total > 1
@@ -122,7 +142,7 @@ function commonFacts(stats: RecapStats, books: Book[]): Fact[] {
           <>
             <AuthorLink author={author} />
             <em> · {plural(total, "libro", "libros")}: </em>
-            <AuthorBooks author={author} books={booksByAuthor(books, author)} />
+            <AuthorBooks author={author} books={readByAuthor} />
             <em> · {plural(stats.distinctAuthors, "autor distinto", "autores distintos")}</em>
           </>
         )
@@ -147,6 +167,10 @@ function commonFacts(stats: RecapStats, books: Book[]): Fact[] {
       label: "Favoritos",
       content: <>{stats.favorites} de {stats.count}<em> · el {percent} % acabó entre tus imprescindibles</em></>,
     });
+  }
+  const dropped = books.filter((book) => book.status === "dropped");
+  if (dropped.length) {
+    facts.push({ label: "Abandonados", content: <DroppedBooks books={dropped} /> });
   }
   return facts;
 }
@@ -174,7 +198,9 @@ function formatStack(cm: number) {
 const oneDecimal = (value: number) => value.toLocaleString("es", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 /** Curiosidades sobre los propios libros: tamaño, notas, autores, antigüedad y estaciones. */
-function curiosityFacts(books: Book[], stats: RecapStats, referenceYear: number): Fact[] {
+function curiosityFacts(allBooks: Book[], stats: RecapStats, referenceYear: number): Fact[] {
+  // Las valoraciones y curiosidades de lectura terminada no cuentan los abandonados.
+  const books = allBooks.filter((book) => book.status === "read");
   const facts: Fact[] = [];
   const pagesInfo = pageInsights(books);
 
@@ -412,7 +438,8 @@ function joinNames(names: string[]) {
 }
 
 /** Meses con más y menos lecturas de un año. Para el año en curso solo cuentan los meses ya empezados. */
-function monthFacts(year: number, books: Book[]): Fact[] {
+function monthFacts(year: number, allBooks: Book[]): Fact[] {
+  const books = allBooks.filter((book) => book.status === "read");
   const { counts, withoutMonth } = countByMonth(books);
   const now = new Date();
   const lastMonth = year === now.getFullYear() ? now.getMonth() + 1 : 12;
@@ -446,16 +473,18 @@ function yearFacts(year: number, stats: RecapStats, previous: { year: number; st
   const isCurrent = year === new Date().getFullYear();
   const facts: Fact[] = [];
 
-  facts.push({
-    label: "Ritmo",
-    content: (
-      <>
-        Un libro cada {Math.max(1, Math.round(period / stats.count))} días
-        {stats.pages > 0 && <em> · {(stats.pages / period).toLocaleString("es", { maximumFractionDigits: 1 })} páginas al día de media</em>}
-        {isCurrent && <em> · hasta hoy</em>}
-      </>
-    ),
-  });
+  if (stats.count > 0) {
+    facts.push({
+      label: "Ritmo",
+      content: (
+        <>
+          Un libro cada {Math.max(1, Math.round(period / stats.count))} días
+          {stats.pages > 0 && <em> · {(stats.pages / period).toLocaleString("es", { maximumFractionDigits: 1 })} páginas al día de media</em>}
+          {isCurrent && <em> · hasta hoy</em>}
+        </>
+      ),
+    });
+  }
 
   if (stats.hours >= 1) {
     const percent = Math.min(100, Math.round((stats.hours / period) * 100));
@@ -541,6 +570,13 @@ function StatCards({ stats, extra }: { stats: RecapStats; extra: { label: string
   return (
     <div className="recap-grid">
       <article><span>Libros leídos</span><strong>{stats.count.toLocaleString("es")}</strong><small>terminados</small></article>
+      {stats.dropped > 0 && (
+        <article className="dropped">
+          <span>Abandonados</span>
+          <strong>{stats.dropped.toLocaleString("es")}</strong>
+          <small>{stats.droppedPages > 0 ? `${stats.droppedPages.toLocaleString("es")} págs. leídas` : "sin páginas"}</small>
+        </article>
+      )}
       <article>
         <span>Páginas</span>
         <strong>{stats.pages.toLocaleString("es")}</strong>
@@ -574,7 +610,9 @@ function missingDataNote(stats: RecapStats) {
 function YearRecap({ year, books, stats, previous, context }: { year: number | null; books: Book[]; stats: RecapStats; previous: { year: number; stats: RecapStats } | null; context: RecapContext }) {
   const period = year ? daysInPeriod(year) : null;
   const extra = period
-    ? { label: "Ritmo", value: `${Math.max(1, Math.round(period / stats.count))} días`, note: "por libro, de media" }
+    ? stats.count
+      ? { label: "Ritmo", value: `${Math.max(1, Math.round(period / stats.count))} días`, note: "por libro, de media" }
+      : { label: "Ritmo", value: "—", note: "sin libros terminados" }
     : { label: "Autores", value: stats.distinctAuthors.toLocaleString("es"), note: "distintos" };
   const facts = year ? yearFacts(year, stats, previous, books) : commonFacts(stats, books);
   const inYear = (day: string) => year !== null && day.startsWith(`${year}-`);
@@ -604,7 +642,13 @@ function booksPerYear(books: Book[]) {
 }
 
 function totalFacts(books: Book[], stats: RecapStats): Fact[] {
-  const { byYear, withoutYear } = groupByYear(books);
+  const { byYear: allByYear, withoutYear } = groupByYear(books);
+  const readBooks = books.filter((book) => book.status === "read");
+  const readByYear = new Map<number, Book[]>();
+  for (const [year, list] of allByYear) {
+    const read = list.filter((book) => book.status === "read");
+    if (read.length) readByYear.set(year, read);
+  }
   const facts: Fact[] = [];
 
   if (stats.hours >= 1) {
@@ -619,9 +663,9 @@ function totalFacts(books: Book[], stats: RecapStats): Fact[] {
     });
   }
 
-  if (byYear.size) {
-    const years = [...byYear.keys()].sort((a, b) => a - b);
-    const datedCount = years.reduce((sum, year) => sum + (byYear.get(year)?.length ?? 0), 0);
+  if (allByYear.size) {
+    const years = [...allByYear.keys()].sort((a, b) => a - b);
+    const datedCount = years.reduce((sum, year) => sum + (allByYear.get(year)?.filter((book) => book.status === "read").length ?? 0), 0);
     const perYear = datedCount / years.length;
     facts.push({
       label: "Trayectoria",
@@ -632,21 +676,34 @@ function totalFacts(books: Book[], stats: RecapStats): Fact[] {
       ),
     });
 
-    const yearStats = years.map((year) => ({ year, books: byYear.get(year)?.length ?? 0, pages: computeRecap(byYear.get(year) ?? []).pages }));
-    const bestByBooks = [...yearStats].sort((a, b) => b.books - a.books || b.pages - a.pages || b.year - a.year)[0];
-    facts.push({
-      label: "Mejor año",
-      content: <>{bestByBooks.year}<em> · {plural(bestByBooks.books, "libro", "libros")} · {bestByBooks.pages.toLocaleString("es")} páginas</em></>,
-    });
-    const bestByPages = [...yearStats].sort((a, b) => b.pages - a.pages || b.year - a.year)[0];
-    if (bestByPages.pages > 0 && bestByPages.year !== bestByBooks.year) {
-      facts.push({
-        label: "Año con más páginas",
-        content: <>{bestByPages.year}<em> · {bestByPages.pages.toLocaleString("es")} páginas en {plural(bestByPages.books, "libro", "libros")}</em></>,
+    if (stats.count > 0) {
+      const yearStats = years.map((year) => {
+        const recap = computeRecap(allByYear.get(year) ?? []);
+        return { year, books: recap.count, dropped: recap.dropped, pages: recap.pages };
       });
+      const bestByBooks = [...yearStats].sort((a, b) => b.books - a.books || b.pages - a.pages || b.year - a.year)[0];
+      facts.push({
+        label: "Mejor año",
+        content: <>{bestByBooks.year}<em> · {plural(bestByBooks.books, "libro", "libros")} · {bestByBooks.pages.toLocaleString("es")} páginas</em></>,
+      });
+      const bestByPages = [...yearStats].sort((a, b) => b.pages - a.pages || b.year - a.year)[0];
+      if (bestByPages.pages > 0 && bestByPages.year !== bestByBooks.year) {
+        facts.push({
+          label: "Año con más páginas",
+          content: (
+            <>
+              {bestByPages.year}
+              <em>
+                {" "}· {bestByPages.pages.toLocaleString("es")} páginas en {plural(bestByPages.books, "libro", "libros")}
+                {bestByPages.dropped > 0 ? ` y ${plural(bestByPages.dropped, "abandonado", "abandonados")}` : ""}
+              </em>
+            </>
+          ),
+        });
+      }
     }
 
-    const trend = yearTrend(byYear);
+    const trend = yearTrend(readByYear);
     if (trend && trend.longestRun.length >= 2) {
       facts.push({
         label: "Racha de años",
@@ -668,8 +725,8 @@ function totalFacts(books: Book[], stats: RecapStats): Fact[] {
       });
     }
 
-    if (years.length >= 2) {
-      const { counts } = countByMonth(books);
+    if (readByYear.size >= 2) {
+      const { counts } = countByMonth(readBooks);
       const max = Math.max(...counts);
       if (max >= 3 && counts.filter((count) => count === max).length === 1) {
         facts.push({
@@ -702,6 +759,7 @@ function TotalRecap({
 }) {
   const { open, setOpen } = useFoldState(RECAP_FOLD_KEY, "total");
   const bestTrophies = bestTrophyYears(context.allBooks, context.activity, context.marks);
+  const readBooks = books.filter((book) => book.status === "read");
   return (
     <details
       className="recap-total"
@@ -736,7 +794,7 @@ function TotalRecap({
         }]} />}
         <FactList title="Curiosidades" facts={curiosityFacts(books, total, new Date().getFullYear())} />
         <FactList title="Hábitos de lectura" facts={habitFacts(books, context.activity, context.marks, null)} />
-        <FactList title="Lo que viene" facts={libraryFacts(context, books, booksPerYear(books))} />
+        <FactList title="Lo que viene" facts={libraryFacts(context, readBooks, booksPerYear(readBooks))} />
         <TotalBoty books={context.allBooks} />
         {missingDataNote(total)}
       </div>
@@ -744,9 +802,14 @@ function TotalRecap({
   );
 }
 
+function recapCount(stats: RecapStats) {
+  const read = plural(stats.count, "libro", "libros");
+  return stats.dropped ? `${read} · ${plural(stats.dropped, "abandonado", "abandonados")}` : read;
+}
+
 /**
  * Pestaña Recap: un desplegable por año de lectura y, debajo,
- * el recap de toda la vida lectora. Recibe solo los libros leídos.
+ * el recap de toda la vida lectora. Tiene en cuenta libros leídos y abandonados.
  */
 export function LibraryRecap({ books }: { books: Book[] }) {
   const { books: allBooks, collections, activity, markedDays } = useLibrary();
@@ -758,19 +821,23 @@ export function LibraryRecap({ books }: { books: Book[] }) {
     activity: activity.filter((entry) => existingIds.has(entry.bookId)),
     marks: markedDays,
   };
+  const recapBooks = books.filter((book) => book.status === "read" || book.status === "dropped");
 
-  if (!books.length) {
+  if (!recapBooks.length) {
     return (
       <section className="favorites-panel">
-        <div className="big-empty compact"><p>Cuando termines tus primeras lecturas, aquí aparecerá el recap de cada año.</p></div>
+        <div className="big-empty compact"><p>Cuando termines o dejes tus primeras lecturas, aquí aparecerá el recap de cada año.</p></div>
       </section>
     );
   }
 
-  const { byYear, withoutYear } = groupByYear(books);
+  const { byYear, withoutYear } = groupByYear(recapBooks);
   const years = [...byYear.keys()].sort((a, b) => b - a);
-  const total = computeRecap(books);
-  const yearData = [...years].reverse().map((year) => ({ year, count: byYear.get(year)?.length ?? 0 }));
+  const total = computeRecap(recapBooks);
+  const yearData = [...years].reverse()
+    .map((year) => ({ year, count: (byYear.get(year) ?? []).filter((book) => book.status === "read").length }))
+    .filter((item) => item.count > 0);
+  const withoutYearStats = withoutYear.length ? computeRecap(withoutYear) : null;
 
   return (
     <>
@@ -788,20 +855,20 @@ export function LibraryRecap({ books }: { books: Book[] }) {
                 storageKey={RECAP_FOLD_KEY}
                 id={String(year)}
                 title={String(year)}
-                count={`${plural(stats.count, "libro", "libros")} · ${stats.pages.toLocaleString("es")} págs.`}
+                count={`${recapCount(stats)} · ${stats.pages.toLocaleString("es")} págs.`}
               >
                 <YearRecap year={year} books={list} stats={stats} previous={previous} context={context} />
               </YearFold>
             );
           })}
-          {withoutYear.length > 0 && (
+          {withoutYearStats && (
             <YearFold
               storageKey={RECAP_FOLD_KEY}
               id="sin-anio"
               title="—"
-              count={`Sin año · ${plural(withoutYear.length, "libro", "libros")}`}
+              count={`Sin año · ${recapCount(withoutYearStats)}`}
             >
-              <YearRecap year={null} books={withoutYear} stats={computeRecap(withoutYear)} previous={null} context={context} />
+              <YearRecap year={null} books={withoutYear} stats={withoutYearStats} previous={null} context={context} />
             </YearFold>
           )}
         </div>
@@ -809,7 +876,7 @@ export function LibraryRecap({ books }: { books: Book[] }) {
 
       <TotalRecap
         total={total}
-        books={books}
+        books={recapBooks}
         yearData={yearData}
         context={context}
       />

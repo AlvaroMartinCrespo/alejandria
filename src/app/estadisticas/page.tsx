@@ -135,8 +135,8 @@ function Statistics() {
     window.history.replaceState(null, "", `?tab=${next}`);
   }
 
-  // `completed` = todos los libros leídos (histórico). Lo usan Recap, Favoritos y Valoraciones.
-  // Resumen, en cambio, solo muestra el año actual (`completedThisYear`).
+  // `completed` = todos los libros leídos (histórico). Lo usan Favoritos y Valoraciones.
+  // El Recap incluye también los abandonados; Resumen solo muestra el año actual (`completedThisYear`).
   const currentYear = new Date().getFullYear();
   const { setOpen: openRatingYear } = useFoldState(RATINGS_FOLD_KEY, String(currentYear));
   const [selectedRating, setSelectedRating] = useState<number | null>(null);
@@ -319,7 +319,7 @@ function Statistics() {
 
       {tab === "calendario" && <ReadingCalendar books={books} activity={activity} />}
 
-      {tab === "recap" && <LibraryRecap books={completed} />}
+      {tab === "recap" && <LibraryRecap books={books} />}
 
       {tab === "autores" && <LibraryAuthors books={completed} />}
 

@@ -4830,6 +4830,10 @@ textarea::placeholder {
   font-weight: 400;
 }
 
+.recap-grid article.dropped strong {
+  color: var(--dropped);
+}
+
 .recap-facts {
   display: grid;
   margin: 0;

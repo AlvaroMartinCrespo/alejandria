@@ -6,6 +6,7 @@ register("./alias-loader.mjs", import.meta.url);
 const R = await import("../src/lib/recap-insights.ts");
 const T = await import("../src/lib/trophies.ts");
 const Q = await import("../src/lib/quotes.ts");
+const C = await import("../src/lib/recap.ts");
 
 let n = 0;
 function test(name, fn) { fn(); n += 1; console.log(`ok  ${name}`); }
@@ -18,6 +19,47 @@ const book = (o = {}) => ({
   progress: 100, ...o,
 });
 const entry = (bookId, day, events, from = null, to = null) => ({ $id: `${bookId}-${day}`, bookId, day, events, progressFrom: from, progressTo: to });
+
+test("computeRecap: abandonados suman páginas leídas pero no leídos, notas, favoritos ni autores", () => {
+  const books = [
+    book({ pageCount: 200, rating: 8, favorite: true, authors: ["A"] }),
+    book({ status: "dropped", pageCount: 300, progress: 50, rating: 10, favorite: true, authors: ["B"] }),
+    book({ status: "dropped", pageCount: null, progress: 50, rating: 4, authors: ["B"] }),
+    book({ status: "dropped", pageCount: 100, progress: 25, authors: ["B"] }),
+  ];
+  const r = C.computeRecap(books);
+  assert.equal(r.count, 1);
+  assert.equal(r.dropped, 3);
+  assert.equal(r.droppedPages, 175);
+  assert.equal(r.pages, 375);
+  assert.equal(r.averagePages, 125);
+  assert.equal(r.withoutPages, 1);
+  assert.equal(r.averageRating, 8);
+  assert.equal(r.ratedCount, 1);
+  assert.deepEqual(r.best.map((item) => item.title), [books[0].title]);
+  assert.equal(r.worstRating, null);
+  assert.equal(r.favorites, 1);
+  assert.equal(r.distinctAuthors, 1);
+  assert.deepEqual(r.topAuthor, ["A", 1]);
+  assert.equal(r.longest.$id, books[0].$id);
+  assert.equal(r.shortest, null);
+});
+
+test("computeRecap: un año solo con abandonados conserva sus páginas y no inventa lecturas", () => {
+  const r = C.computeRecap([
+    book({ status: "dropped", pageCount: 300, progress: 50, rating: 9 }),
+    book({ status: "dropped", pageCount: null, progress: 75, rating: 7 }),
+  ]);
+  assert.equal(r.count, 0);
+  assert.equal(r.dropped, 2);
+  assert.equal(r.pages, 150);
+  assert.equal(r.droppedPages, 150);
+  assert.equal(r.averageRating, null);
+  assert.equal(r.ratedCount, 0);
+  assert.equal(r.favorites, 0);
+  assert.equal(r.distinctAuthors, 0);
+  assert.equal(r.withoutPages, 1);
+});
 
 test("estaciones: diciembre es invierno", () => {
   assert.equal(R.seasonOfMonth(12), "invierno");
