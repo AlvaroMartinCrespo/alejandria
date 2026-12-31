@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Download } from "lucide-react";
 import type { ReactNode } from "react";
 import { ReadingYearsChart } from "@/components/library-charts";
 import { useLibrary } from "@/components/library-provider";
@@ -10,6 +10,7 @@ import { bestTrophyYears } from "@/lib/trophies";
 import { YearFold, useFoldState } from "@/components/year-fold";
 import { BOTY_LABEL, botyOfYear, botyYears, isBotyWindowOpen, parseToday } from "@/lib/boty";
 import { MAX_RATING } from "@/lib/rating";
+import { buildRecapPdfData, downloadRecapPdf } from "@/lib/recap-pdf";
 import { parseDay, todayInZone } from "@/lib/reading-activity";
 import {
   PAGES_PER_HOUR,
@@ -620,8 +621,26 @@ function YearRecap({ year, books, stats, previous, context }: { year: number | n
   const habits = year
     ? habitFacts(books, context.activity.filter((entry) => inYear(entry.day)), context.marks.filter(inYear), year)
     : [];
+  function handleDownload() {
+    if (year === null) return;
+    downloadRecapPdf(buildRecapPdfData({
+      scope: "year",
+      year,
+      books,
+      allBooks: context.allBooks,
+      activity: context.activity,
+      marks: context.marks,
+    }));
+  }
   return (
     <div className="recap-panel">
+      {year !== null && (
+        <div className="recap-toolbar">
+          <button type="button" className="button secondary compact" onClick={handleDownload}>
+            <Download size={14} aria-hidden="true" />Descargar PDF
+          </button>
+        </div>
+      )}
       <StatCards stats={stats} extra={extra} />
       <FactList facts={facts} />
       <FactList title="Curiosidades" facts={curiosityFacts(books, stats, year ?? new Date().getFullYear())} />
@@ -760,6 +779,15 @@ function TotalRecap({
   const { open, setOpen } = useFoldState(RECAP_FOLD_KEY, "total");
   const bestTrophies = bestTrophyYears(context.allBooks, context.activity, context.marks);
   const readBooks = books.filter((book) => book.status === "read");
+  function handleDownload() {
+    downloadRecapPdf(buildRecapPdfData({
+      scope: "total",
+      books,
+      allBooks: context.allBooks,
+      activity: context.activity,
+      marks: context.marks,
+    }));
+  }
   return (
     <details
       className="recap-total"
@@ -777,6 +805,11 @@ function TotalRecap({
         <ChevronDown className="year-chevron" size={20} aria-hidden="true" />
       </summary>
       <div className="recap-total-body">
+        <div className="recap-toolbar">
+          <button type="button" className="button secondary compact" onClick={handleDownload}>
+            <Download size={14} aria-hidden="true" />Descargar PDF
+          </button>
+        </div>
         <StatCards
           stats={total}
           extra={{ label: "Autores", value: total.distinctAuthors.toLocaleString("es"), note: "distintos" }}

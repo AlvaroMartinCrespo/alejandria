@@ -4803,6 +4803,23 @@ textarea::placeholder {
 }
 
 /* ---- Recap de lectura (pestaña Recap de Estadísticas) ---- */
+.recap-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  padding: 16px 20px 12px;
+}
+
+.recap-toolbar .button {
+  color: var(--acid);
+  border-color: #3a4a2c;
+  background: transparent;
+}
+
+.recap-toolbar .button:hover:not(:disabled) {
+  border-color: var(--acid);
+  background: color-mix(in srgb, var(--acid) 8%, transparent);
+}
+
 .recap-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
@@ -4997,6 +5014,10 @@ textarea::placeholder {
 }
 
 @media (max-width: 680px) {
+  .recap-toolbar {
+    padding: 14px 14px 10px;
+  }
+
   .recap-grid {
     grid-template-columns: repeat(2, 1fr);
   }
