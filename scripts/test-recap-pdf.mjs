@@ -86,6 +86,74 @@ test("autor más leído y abandonados", () => {
   assert.equal(yearData.dropped.books[0].pages, 168);
 });
 
+test("valoraciones: resumen, distribución y todas las notas ordenadas", () => {
+  const ratings = yearData.ratings;
+  assert.equal(ratings.rated, 6);
+  assert.equal(ratings.total, 6);
+  assert.equal(ratings.best, 10);
+  assert.equal(ratings.worst, 7);
+  assert.equal(ratings.notable, 5);
+  assert.equal(ratings.perfect, 2);
+  assert.equal(ratings.distribution.length, 11);
+  const dist = Object.fromEntries(ratings.distribution.map((bucket) => [bucket.rating, bucket.count]));
+  assert.equal(dist[10], 2);
+  assert.equal(dist[9], 2);
+  assert.equal(dist[8], 1);
+  assert.equal(dist[7], 1);
+  assert.equal(dist[0], 0);
+  assert.equal(ratings.items.length, 6);
+  assert.equal(ratings.items[0].title, boty.title);
+  assert.equal(ratings.items[0].rating, 10);
+  assert.equal(ratings.items[0].boty, true);
+  assert.equal(ratings.items[1].title, "Cien años de soledad");
+  const last = ratings.items[ratings.items.length - 1];
+  assert.equal(last.title, "Sin páginas");
+  assert.equal(last.rating, 7);
+  assert.ok(last.pages === null);
+});
+
+test("autores: todos los autores leídos con sus libros, nota media y orden", () => {
+  assert.equal(yearData.authors.total, 5);
+  assert.equal(yearData.authors.books, 6);
+  const first = yearData.authors.items[0];
+  assert.equal(first.name, "Ursula K. Le Guin");
+  assert.equal(first.count, 2);
+  assert.equal(first.averageRating, 8.5);
+  assert.deepEqual(first.books.map((item) => item.title), ["Un mago de Terramar", "La mano izquierda de la oscuridad"]);
+  assert.equal(first.books[0].rating, 9);
+  assert.equal(first.books[0].finished, "febrero de 2026");
+  assert.ok(yearData.authors.items.some((author) => author.name === "Autor Sin Datos" && author.count === 1));
+  assert.ok(!yearData.authors.items.some((author) => author.name === "James Joyce"), "los abandonados no cuentan como leídos");
+});
+
+test("todas las lecturas: agrupadas por mes, con abandonados y gráfico mensual", () => {
+  const list = yearData.readingList;
+  assert.equal(list.total, 8);
+  assert.equal(list.read, 6);
+  assert.equal(list.dropped, 2);
+  assert.deepEqual(list.groups.map((group) => group.label), ["Enero", "Febrero", "Marzo", "Abril", "Junio", "Julio", "Agosto", "Octubre"]);
+  const january = list.groups[0];
+  assert.equal(january.detail, "1 abandonado · 146 págs.");
+  assert.equal(january.books[0].title, "Ulises");
+  assert.equal(january.books[0].status, "dropped");
+  assert.equal(january.books[0].progress, 20);
+  assert.equal(january.books[0].pages, 146);
+  assert.equal(january.books[0].totalPages, 730);
+  assert.equal(list.months.length, 12);
+  assert.equal(list.months[1].count, 1);
+  assert.equal(list.months[6].count, 0, "el abandonado de julio no cuenta como terminado");
+  assert.equal(list.months[9].count, 1);
+  const total = P.buildRecapPdfData({
+    scope: "total", books: allBooks, allBooks, activity, marks: [], generatedAt: new Date(2026, 11, 31),
+  });
+  assert.equal(total.readingList.total, 9);
+  assert.equal(total.readingList.months, null);
+  assert.deepEqual(total.readingList.groups.map((group) => group.label), ["2026", "2025"]);
+  assert.equal(total.readingList.groups[0].detail, `6 leídos · 2 abandonados · ${(2515).toLocaleString("es")} págs.`);
+  assert.equal(total.ratings.rated, 7);
+  assert.equal(total.authors.total, 6);
+});
+
 test("datos totales: mejor valorado, rango de años y actividad completa", () => {
   const total = P.buildRecapPdfData({
     scope: "total", books: allBooks, allBooks,
@@ -150,6 +218,49 @@ test("PDF anual válido: cabecera, xref, páginas, fuentes y acentos WinAnsi", (
   assert.equal((text.match(/\/Type \/Page\b/g) ?? []).length, pageCount);
 });
 
+test("PDF anual incluye las páginas de lecturas, valoraciones y autores", () => {
+  const pdf = R.renderRecapPdf(yearData);
+  const text = Buffer.from(pdf).toString("latin1");
+  const pageCount = Number(/\/Type \/Pages \/Kids \[[^\]]*\] \/Count (\d+)/.exec(text)?.[1]);
+  assert.ok(pageCount >= 4, `esperaba varias páginas, hay ${pageCount}`);
+  for (const title of [
+    "Tus lecturas de 2026",
+    "Valoraciones",
+    "Autores",
+    "Todas las valoraciones",
+    "Ursula K. Le Guin",
+    "Un mago de Terramar",
+    "LIBROS TERMINADOS POR MES",
+    "DISTRIBUCI\\323N DE NOTAS",
+    "media 8,5",
+  ]) {
+    assert.ok(text.includes(title), `falta ${title}`);
+  }
+  assert.ok(text.includes("Sin p\\341ginas"), "los títulos con acentos se codifican en WinAnsi");
+});
+
+test("PDF con muchas lecturas: pagina las listas y añade páginas sin romper el archivo", () => {
+  const many = Array.from({ length: 45 }, (_, index) => book({
+    title: `Libro de prueba ${index + 1} con un título bastante largo para comprobar los saltos de línea`,
+    authors: [`Autor ${String.fromCharCode(65 + (index % 12))}`],
+    rating: index % 11,
+    finishedYear: 2026,
+    finishedMonth: (index % 12) + 1,
+    pageCount: 200 + index,
+  }));
+  const data = P.buildRecapPdfData({
+    scope: "year", year: 2026, books: many, allBooks: many, activity: [], marks: [], generatedAt: new Date(2026, 11, 31),
+  });
+  const pdf = R.renderRecapPdf(data);
+  const text = Buffer.from(pdf).toString("latin1");
+  const pageCount = Number(/\/Type \/Pages \/Kids \[[^\]]*\] \/Count (\d+)/.exec(text)?.[1]);
+  assert.ok(pageCount >= 6, `esperaba al menos 6 páginas, hay ${pageCount}`);
+  assert.equal((text.match(/\/Type \/Page\b/g) ?? []).length, pageCount);
+  assert.ok(text.includes("Libro de prueba"));
+  assert.ok(text.includes("Autor A"));
+  assert.ok(text.includes("P\\341gina 1 de "));
+});
+
 test("PDF total válido y con texto largo que envuelve en varias líneas", () => {
   const total = P.buildRecapPdfData({
     scope: "total", books: allBooks, allBooks, activity, marks: [], generatedAt: new Date(2026, 11, 31),
@@ -173,6 +284,13 @@ test("caracteres no soportados por WinAnsi no rompen el PDF", () => {
   const text = Buffer.from(pdf).toString("latin1");
   assert.ok(text.startsWith("%PDF-1.4\n"));
   assert.ok(text.includes("?"));
+});
+
+test("PDF anual: solo disponible en diciembre", () => {
+  assert.equal(P.isAnnualRecapPdfAvailable("2026-12-01"), true);
+  assert.equal(P.isAnnualRecapPdfAvailable("2026-12-31"), true);
+  assert.equal(P.isAnnualRecapPdfAvailable("2026-11-30"), false);
+  assert.equal(P.isAnnualRecapPdfAvailable("2026-01-15"), false);
 });
 
 test("rango corto de racha", () => {

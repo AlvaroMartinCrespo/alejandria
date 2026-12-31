@@ -10,7 +10,7 @@ import { bestTrophyYears } from "@/lib/trophies";
 import { YearFold, useFoldState } from "@/components/year-fold";
 import { BOTY_LABEL, botyOfYear, botyYears, isBotyWindowOpen, parseToday } from "@/lib/boty";
 import { MAX_RATING } from "@/lib/rating";
-import { buildRecapPdfData, downloadRecapPdf } from "@/lib/recap-pdf";
+import { buildRecapPdfData, downloadRecapPdf, isAnnualRecapPdfAvailable } from "@/lib/recap-pdf";
 import { parseDay, todayInZone } from "@/lib/reading-activity";
 import {
   PAGES_PER_HOUR,
@@ -621,8 +621,9 @@ function YearRecap({ year, books, stats, previous, context }: { year: number | n
   const habits = year
     ? habitFacts(books, context.activity.filter((entry) => inYear(entry.day)), context.marks.filter(inYear), year)
     : [];
+  const canDownloadPdf = year !== null && isAnnualRecapPdfAvailable(botyToday());
   function handleDownload() {
-    if (year === null) return;
+    if (year === null || !canDownloadPdf) return;
     downloadRecapPdf(buildRecapPdfData({
       scope: "year",
       year,
@@ -634,7 +635,7 @@ function YearRecap({ year, books, stats, previous, context }: { year: number | n
   }
   return (
     <div className="recap-panel">
-      {year !== null && (
+      {canDownloadPdf && (
         <div className="recap-toolbar">
           <button type="button" className="button secondary compact" onClick={handleDownload}>
             <Download size={14} aria-hidden="true" />Descargar PDF

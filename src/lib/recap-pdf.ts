@@ -1,4 +1,4 @@
-import { BOTY_LABEL, botyOfYear, botyYears } from "@/lib/boty";
+import { BOTY_LABEL, botyOfYear, botyYears, parseToday, validBotyYear } from "@/lib/boty";
 import { MAX_RATING } from "@/lib/rating";
 import { parseDay } from "@/lib/reading-activity";
 import {
@@ -6,6 +6,8 @@ import {
   MONTH_SHORT,
   booksByAuthor,
   computeRecap,
+  countAuthors,
+  countByMonth,
   formatDays,
   formatHours,
   plural,
@@ -49,6 +51,79 @@ export interface RecapPdfHero {
   emptyNote: string;
 }
 
+export interface RecapPdfRatingItem {
+  title: string;
+  author: string;
+  rating: number;
+  pages: number | null;
+  finished: string | null;
+  favorite: boolean;
+  boty: boolean;
+}
+
+export interface RecapPdfRatings {
+  rated: number;
+  total: number;
+  average: number | null;
+  best: number | null;
+  worst: number | null;
+  notable: number;
+  perfect: number;
+  distribution: { rating: number; count: number }[];
+  items: RecapPdfRatingItem[];
+}
+
+export interface RecapPdfAuthorBook {
+  title: string;
+  rating: number | null;
+  pages: number | null;
+  finished: string | null;
+  favorite: boolean;
+  boty: boolean;
+}
+
+export interface RecapPdfAuthor {
+  name: string;
+  count: number;
+  averageRating: number | null;
+  books: RecapPdfAuthorBook[];
+}
+
+export interface RecapPdfAuthors {
+  total: number;
+  books: number;
+  items: RecapPdfAuthor[];
+}
+
+export interface RecapPdfReadingItem {
+  title: string;
+  author: string;
+  rating: number | null;
+  /** Páginas efectivamente leídas (en abandonados, según el progreso). */
+  pages: number;
+  totalPages: number | null;
+  status: "read" | "dropped";
+  progress: number | null;
+  favorite: boolean;
+  boty: boolean;
+  finished: string | null;
+}
+
+export interface RecapPdfReadingGroup {
+  label: string;
+  detail: string;
+  books: RecapPdfReadingItem[];
+}
+
+export interface RecapPdfReadingList {
+  total: number;
+  read: number;
+  dropped: number;
+  groups: RecapPdfReadingGroup[];
+  /** Solo en el recap anual: libros terminados por mes (enero a diciembre). */
+  months: { label: string; count: number }[] | null;
+}
+
 export interface RecapPdfData {
   scope: RecapPdfScope;
   year: number | null;
@@ -61,6 +136,9 @@ export interface RecapPdfData {
   featured: RecapPdfFeaturedBook[];
   topAuthor: { name: string; count: number; books: string[]; distinct: number } | null;
   dropped: { count: number; pages: number; books: { title: string; progress: number; pages: number }[] };
+  ratings: RecapPdfRatings;
+  authors: RecapPdfAuthors;
+  readingList: RecapPdfReadingList;
   footnote: string | null;
 }
 
@@ -111,6 +189,11 @@ function heroBook(book: Book): NonNullable<RecapPdfHero["book"]> {
     rating: book.rating,
     detail: heroDetail(book),
   };
+}
+
+/** El PDF de un recap anual solo está disponible en diciembre; el del recap total, siempre. */
+export function isAnnualRecapPdfAvailable(today: string) {
+  return parseToday(today).month === 12;
 }
 
 /** Rango corto de la racha: «3–16 mar» o «3 mar – 2 abr 2026». */
@@ -332,6 +415,137 @@ function buildDropped(books: Book[], stats: RecapStats): RecapPdfData["dropped"]
   };
 }
 
+function isBotyBook(book: Book) {
+  return validBotyYear(book.botyYear, book.status, book.finishedYear) !== null;
+}
+
+function compareByRatingThenDate(a: Book, b: Book) {
+  return (b.rating ?? -1) - (a.rating ?? -1)
+    || (b.finishedYear ?? 0) - (a.finishedYear ?? 0)
+    || (b.finishedMonth ?? 0) - (a.finishedMonth ?? 0)
+    || a.title.localeCompare(b.title, "es");
+}
+
+function buildRatings(readBooks: Book[], stats: RecapStats): RecapPdfRatings {
+  const ratedBooks = readBooks.filter((book) => book.rating !== null).sort(compareByRatingThenDate);
+  const counts = new Map<number, number>();
+  for (const book of ratedBooks) {
+    const rating = book.rating ?? 0;
+    counts.set(rating, (counts.get(rating) ?? 0) + 1);
+  }
+  return {
+    rated: ratedBooks.length,
+    total: readBooks.length,
+    average: stats.averageRating,
+    best: stats.bestRating,
+    worst: stats.worstRating,
+    notable: ratedBooks.filter((book) => (book.rating ?? 0) >= 8).length,
+    perfect: ratedBooks.filter((book) => book.rating === MAX_RATING).length,
+    distribution: Array.from({ length: MAX_RATING + 1 }, (_, rating) => ({ rating, count: counts.get(rating) ?? 0 })),
+    items: ratedBooks.map((book) => ({
+      title: book.title,
+      author: authorText(book),
+      rating: book.rating ?? 0,
+      pages: (book.pageCount ?? 0) > 0 ? book.pageCount : null,
+      finished: finishedText(book),
+      favorite: book.favorite,
+      boty: isBotyBook(book),
+    })),
+  };
+}
+
+function buildAuthors(readBooks: Book[]): RecapPdfAuthors {
+  const items = countAuthors(readBooks).map(([name]) => {
+    const books = booksByAuthor(readBooks, name).sort(sortByImportance);
+    const rated = books.filter((book) => book.rating !== null);
+    const averageRating = rated.length
+      ? rated.reduce((sum, book) => sum + (book.rating ?? 0), 0) / rated.length
+      : null;
+    return {
+      name,
+      count: books.length,
+      averageRating,
+      books: books.map((book) => ({
+        title: book.title,
+        rating: book.rating,
+        pages: (book.pageCount ?? 0) > 0 ? book.pageCount : null,
+        finished: finishedText(book),
+        favorite: book.favorite,
+        boty: isBotyBook(book),
+      })),
+    };
+  });
+  return { total: items.length, books: readBooks.length, items };
+}
+
+function readingPages(book: Book) {
+  if (book.status === "read") return book.pageCount ?? 0;
+  const progress = Math.min(100, Math.max(0, book.progress ?? 0));
+  return Math.round((progress / 100) * (book.pageCount ?? 0));
+}
+
+function buildReadingList(books: Book[], readBooks: Book[], scope: RecapPdfScope): RecapPdfReadingList {
+  const entries = books.filter((book) => book.status === "read" || book.status === "dropped");
+  const toItem = (book: Book): RecapPdfReadingItem => ({
+    title: book.title,
+    author: authorText(book),
+    rating: book.rating,
+    pages: readingPages(book),
+    totalPages: (book.pageCount ?? 0) > 0 ? book.pageCount : null,
+    status: book.status === "dropped" ? "dropped" : "read",
+    progress: book.status === "dropped" ? Math.min(100, Math.max(0, Math.round(book.progress ?? 0))) : null,
+    favorite: book.favorite,
+    boty: isBotyBook(book),
+    finished: finishedText(book),
+  });
+  const readCount = entries.filter((book) => book.status === "read").length;
+  const droppedCount = entries.length - readCount;
+  const detail = (list: Book[]) => {
+    const read = list.filter((book) => book.status === "read").length;
+    const dropped = list.length - read;
+    const pages = list.reduce((sum, book) => sum + readingPages(book), 0);
+    const bits: string[] = [];
+    if (read) bits.push(plural(read, "leído", "leídos"));
+    if (dropped) bits.push(plural(dropped, "abandonado", "abandonados"));
+    bits.push(`${number(pages)} págs.`);
+    return bits.join(" · ");
+  };
+  const groups: RecapPdfReadingGroup[] = [];
+  if (scope === "year") {
+    for (let month = 1; month <= 12; month += 1) {
+      const list = entries.filter((book) => book.finishedMonth === month).sort(sortByImportance);
+      if (list.length) groups.push({ label: MONTH_NAMES[month - 1], detail: detail(list), books: list.map(toItem) });
+    }
+    const withoutMonth = entries
+      .filter((book) => !book.finishedMonth || book.finishedMonth < 1 || book.finishedMonth > 12)
+      .sort(sortByImportance);
+    if (withoutMonth.length) groups.push({ label: "Sin mes", detail: detail(withoutMonth), books: withoutMonth.map(toItem) });
+    const monthly = countByMonth(readBooks).counts;
+    return {
+      total: entries.length,
+      read: readCount,
+      dropped: droppedCount,
+      groups,
+      months: MONTH_SHORT.map((label, index) => ({ label, count: monthly[index] })),
+    };
+  }
+  const byYear = new Map<number, Book[]>();
+  const withoutYear: Book[] = [];
+  for (const book of entries) {
+    if (book.finishedYear) byYear.set(book.finishedYear, [...(byYear.get(book.finishedYear) ?? []), book]);
+    else withoutYear.push(book);
+  }
+  for (const year of [...byYear.keys()].sort((a, b) => b - a)) {
+    const list = (byYear.get(year) ?? []).sort(sortByImportance);
+    groups.push({ label: String(year), detail: detail(list), books: list.map(toItem) });
+  }
+  if (withoutYear.length) {
+    const list = withoutYear.sort(sortByImportance);
+    groups.push({ label: "Sin año", detail: detail(list), books: list.map(toItem) });
+  }
+  return { total: entries.length, read: readCount, dropped: droppedCount, groups, months: null };
+}
+
 function buildSubtitle(scope: RecapPdfScope, year: number | null, stats: RecapStats, readBooks: Book[]) {
   if (scope === "year" && year) return `Tus lecturas de ${year}, de un vistazo.`;
   const years = [...new Set(readBooks.map((book) => book.finishedYear).filter((value): value is number => typeof value === "number"))].sort((a, b) => a - b);
@@ -365,6 +579,9 @@ export function buildRecapPdfData(input: RecapPdfInput): RecapPdfData {
     featured: buildFeatured(scope, year, input.allBooks, stats, readBooks, heroId),
     topAuthor: buildTopAuthor(stats, readBooks),
     dropped: buildDropped(input.books, stats),
+    ratings: buildRatings(readBooks, stats),
+    authors: buildAuthors(readBooks),
+    readingList: buildReadingList(input.books, readBooks, scope),
     footnote: stats.withoutPages
       ? `${plural(stats.withoutPages, "libro no tiene", "libros no tienen")} el número de páginas registrado, así que no cuenta${stats.withoutPages === 1 ? "" : "n"} en páginas ni en tiempo.`
       : null,

@@ -5,7 +5,7 @@ Actualizado: 11 de octubre de 2026.
 ## Fase 0 - Preparación
 
 - [x] Proyecto Next.js con TypeScript, App Router y Tailwind CSS.
-- [x] Plantilla de variables en `.env.local.example`.
+- [x] Plantilla de variables en `.env.example`.
 - [ ] Crear el proyecto remoto de Supabase y obtener sus credenciales.
 - [ ] Crear o conectar el repositorio de GitHub.
 - [ ] Conectar el repositorio con Vercel.
@@ -51,7 +51,7 @@ Se usa la API nativa del navegador en lugar de `dnd-kit` porque no se pueden ins
 
 - [x] Pasos 1-7: variables de entorno, tabla `backup_log`, JSON v5, envío con Resend (`fetch`) y cron diario `/api/cron/backup` (protegido con `CRON_SECRET`, envía cada 14 días naturales y reintenta al día siguiente si falla).
 - [x] Paso 8: botón «Enviar copia ahora» en Estadísticas (solo con sesión de edición), `POST /api/backup/send`, `GET /api/backup/status`, fecha de la última copia en pantalla y `lastBackup` en `/api/health`.
-- [x] Paso 9: documentación (`DEPLOYMENT.md`, `README.md`, este archivo, `.env.local.example`).
+- [x] Paso 9: documentación (`DEPLOYMENT.md`, `README.md`, este archivo, `.env.example`).
 - [ ] Pendiente del plan original: adjuntar el PDF (`pdf-lib`, fuente Noto Sans JP, `export-groups.ts`, `backup-pdf.ts`). Hoy el correo solo lleva el JSON.
 - [ ] Rotar los secretos expuestos en el repositorio antes de desplegar.
 - [ ] En tu entorno: aplicar `supabase/migration-backup-log.sql`, configurar las variables en Vercel, `npm run lint`, `npm run build` y probar un envío real.

@@ -1,6 +1,12 @@
+import { plural } from "@/lib/recap";
 import type {
+  RecapPdfAuthor,
+  RecapPdfAuthorBook,
   RecapPdfData,
   RecapPdfFeaturedBook,
+  RecapPdfRatingItem,
+  RecapPdfRatings,
+  RecapPdfReadingItem,
   RecapPdfStat,
   RecapPdfTagTone,
   RecapPdfTone,
@@ -607,6 +613,109 @@ export function renderRecapPdf(data: RecapPdfData): Uint8Array {
     cursorY += panelH + 8;
   }
 
+  /* ----- Página: todas las lecturas del periodo ----- */
+  if (data.readingList.groups.length) {
+    startPage();
+    const listTitle = data.scope === "year" && data.year ? `Tus lecturas de ${data.year}` : "Todas tus lecturas";
+    const listMeta = data.readingList.dropped
+      ? `${plural(data.readingList.read, "leído", "leídos")} · ${plural(data.readingList.dropped, "abandonado", "abandonados")}`
+      : plural(data.readingList.read, "libro", "libros");
+    drawSectionHeader(canvas, listTitle, listMeta, cursorY);
+    cursorY += 30;
+    if (data.readingList.months) {
+      ensure(MONTH_CHART_H + 14);
+      drawMonthChart(canvas, data.readingList.months, MARGIN, cursorY, CONTENT_W);
+      cursorY += MONTH_CHART_H + 14;
+    }
+    const includeFinished = data.scope === "total";
+    for (const group of data.readingList.groups) {
+      let needHeading = true;
+      for (const book of group.books) {
+        const layout = bookRowLayout(book.title, CONTENT_W);
+        const required = (needHeading ? GROUP_HEADER_H : 0) + layout.height + 5;
+        if (cursorY + required > BOTTOM_LIMIT) {
+          startPage();
+          needHeading = true;
+        }
+        if (needHeading) {
+          drawGroupHeading(canvas, group.label, group.detail, cursorY);
+          cursorY += GROUP_HEADER_H;
+          needHeading = false;
+        }
+        drawBookRow(canvas, readingRowContent(book, includeFinished), MARGIN, cursorY, CONTENT_W, layout);
+        cursorY += layout.height + 5;
+      }
+      cursorY += 7;
+    }
+  }
+
+  /* ----- Página: valoraciones ----- */
+  if (data.ratings.rated > 0) {
+    startPage();
+    drawSectionHeader(
+      canvas,
+      "Valoraciones",
+      `${plural(data.ratings.rated, "libro valorado", "libros valorados")} de ${formatNumber(data.ratings.total)}`,
+      cursorY,
+    );
+    cursorY += 30;
+    const cards = ratingSummaryCards(data.ratings);
+    const gap = 8;
+    const cardW = (CONTENT_W - gap * 3) / 4;
+    const cardH = 62;
+    ensure(cardH);
+    cards.forEach((stat, index) => drawStatCard(canvas, stat, MARGIN + index * (cardW + gap), cursorY, cardW, cardH));
+    cursorY += cardH + 12;
+    ensure(RATING_CHART_H + 14);
+    drawRatingDistribution(canvas, data.ratings, MARGIN, cursorY, CONTENT_W);
+    cursorY += RATING_CHART_H + 14;
+    let needHeading = true;
+    for (const book of data.ratings.items) {
+      const layout = bookRowLayout(book.title, CONTENT_W);
+      const required = (needHeading ? GROUP_HEADER_H : 0) + layout.height + 5;
+      if (cursorY + required > BOTTOM_LIMIT) {
+        startPage();
+        needHeading = true;
+      }
+      if (needHeading) {
+        drawGroupHeading(canvas, "Todas las valoraciones", "de mayor a menor nota", cursorY);
+        cursorY += GROUP_HEADER_H;
+        needHeading = false;
+      }
+      drawBookRow(canvas, ratingRowContent(book), MARGIN, cursorY, CONTENT_W, layout);
+      cursorY += layout.height + 5;
+    }
+  }
+
+  /* ----- Página: autores y sus libros ----- */
+  if (data.authors.items.length) {
+    startPage();
+    drawSectionHeader(
+      canvas,
+      "Autores",
+      `${plural(data.authors.total, "autor", "autores")} · ${plural(data.authors.books, "libro", "libros")}`,
+      cursorY,
+    );
+    cursorY += 30;
+    const fullPageH = BOTTOM_LIMIT - 64;
+    const authorRowW = CONTENT_W - 2;
+    for (const author of data.authors.items) {
+      const heading = authorHeadingLayout(author, CONTENT_W);
+      const books = author.books.map((book) => ({ book, layout: authorBookLayout(book, authorRowW) }));
+      const blockH = heading.height + books.reduce((sum, item) => sum + item.layout.height, 0) + 12;
+      if (blockH <= fullPageH && cursorY + blockH > BOTTOM_LIMIT) startPage();
+      if (cursorY + heading.height + (books[0]?.layout.height ?? 0) > BOTTOM_LIMIT) startPage();
+      drawAuthorHeading(canvas, MARGIN, cursorY, CONTENT_W, heading);
+      cursorY += heading.height;
+      for (const item of books) {
+        if (cursorY + item.layout.height > BOTTOM_LIMIT) startPage();
+        drawAuthorBook(canvas, item.book, MARGIN + 2, cursorY, authorRowW, item.layout);
+        cursorY += item.layout.height;
+      }
+      cursorY += 12;
+    }
+  }
+
   /* ----- Nota al pie ----- */
   if (data.footnote) {
     const lines = wrapText(data.footnote, "sans", 7.4, CONTENT_W);
@@ -673,6 +782,327 @@ function drawSectionHeader(canvas: Canvas, title: string, meta: string | undefin
     });
   }
   canvas.line(MARGIN, y + 19, PAGE_W - MARGIN, y + 19, COLORS.line, 0.7);
+}
+
+/* ---------- Listas completas: lecturas, valoraciones y autores ---------- */
+
+const GROUP_HEADER_H = 26;
+const MONTH_CHART_H = 106;
+const RATING_CHART_H = 126;
+
+const formatNumber = (value: number) => value.toLocaleString("es");
+const averageLabel = (value: number) => value.toLocaleString("es", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+function drawGroupHeading(canvas: Canvas, label: string, detail: string, y: number) {
+  canvas.rect(MARGIN, y + 2, 3, 11, COLORS.acidDark);
+  canvas.text(label, MARGIN + 10, y + 12.5, { font: "serifBold", size: 13, color: COLORS.ink });
+  canvas.text(detail.toUpperCase(), PAGE_W - MARGIN, y + 11.5, {
+    font: "sansBold",
+    size: 6.4,
+    color: COLORS.subtle,
+    align: "right",
+    charSpace: 0.6,
+  });
+  canvas.line(MARGIN, y + 19, PAGE_W - MARGIN, y + 19, COLORS.line, 0.6);
+}
+
+function drawMonthChart(canvas: Canvas, months: { label: string; count: number }[], x: number, y: number, w: number) {
+  canvas.roundRect(x, y, w, MONTH_CHART_H, 8, { fill: COLORS.card, stroke: COLORS.line, lineWidth: 0.8 });
+  canvas.text("LIBROS TERMINADOS POR MES", x + 14, y + 17, {
+    font: "sansBold",
+    size: 6.8,
+    color: COLORS.subtle,
+    charSpace: 0.9,
+  });
+  const total = months.reduce((sum, month) => sum + month.count, 0);
+  canvas.text(plural(total, "libro", "libros"), x + w - 14, y + 17, {
+    font: "sansBold",
+    size: 6.8,
+    color: COLORS.subtle,
+    align: "right",
+  });
+  const chartX = x + 14;
+  const chartW = w - 28;
+  const top = y + 30;
+  const baseline = y + 83;
+  const plotH = baseline - top;
+  const max = Math.max(1, ...months.map((month) => month.count));
+  const gap = 5;
+  const slot = (chartW - gap * (months.length - 1)) / months.length;
+  const barW = Math.min(20, slot);
+  canvas.line(chartX, baseline, chartX + chartW, baseline, COLORS.line, 0.7);
+  months.forEach((month, index) => {
+    const cx = chartX + index * (slot + gap) + slot / 2;
+    const barH = month.count ? Math.max(3, (month.count / max) * plotH) : 0;
+    if (barH) {
+      canvas.roundRect(cx - barW / 2, baseline - barH, barW, barH, 2.5, {
+        fill: index === 11 ? COLORS.gold : COLORS.acidDark,
+      });
+      canvas.text(String(month.count), cx, baseline - barH - 5, {
+        font: "sansBold",
+        size: 7.2,
+        color: COLORS.ink,
+        align: "center",
+      });
+    }
+    canvas.text(month.label, cx, baseline + 14, {
+      font: "sansBold",
+      size: 6.3,
+      color: month.count ? COLORS.muted : COLORS.subtle,
+      align: "center",
+      charSpace: 0.3,
+    });
+  });
+}
+
+function drawRatingDistribution(canvas: Canvas, ratings: RecapPdfRatings, x: number, y: number, w: number) {
+  canvas.roundRect(x, y, w, RATING_CHART_H, 8, { fill: COLORS.card, stroke: COLORS.line, lineWidth: 0.8 });
+  canvas.text("DISTRIBUCIÓN DE NOTAS", x + 14, y + 17, {
+    font: "sansBold",
+    size: 6.8,
+    color: COLORS.subtle,
+    charSpace: 0.9,
+  });
+  canvas.text(`${plural(ratings.rated, "libro valorado", "libros valorados")} · sobre 10`, x + w - 14, y + 17, {
+    font: "sansBold",
+    size: 6.8,
+    color: COLORS.subtle,
+    align: "right",
+  });
+  const buckets = ratings.distribution;
+  const chartX = x + 14;
+  const chartW = w - 28;
+  const top = y + 31;
+  const baseline = y + 94;
+  const plotH = baseline - top;
+  const max = Math.max(1, ...buckets.map((bucket) => bucket.count));
+  const gap = 4;
+  const slot = (chartW - gap * (buckets.length - 1)) / buckets.length;
+  const barW = Math.min(26, slot);
+  canvas.line(chartX, baseline, chartX + chartW, baseline, COLORS.line, 0.7);
+  buckets.forEach((bucket, index) => {
+    const cx = chartX + index * (slot + gap) + slot / 2;
+    const barH = bucket.count ? Math.max(3, (bucket.count / max) * plotH) : 0;
+    if (barH) {
+      const fill = bucket.rating >= 9 ? COLORS.gold : bucket.rating >= 7 ? COLORS.acidDark : COLORS.muted;
+      canvas.roundRect(cx - barW / 2, baseline - barH, barW, barH, 2.5, { fill });
+      canvas.text(String(bucket.count), cx, baseline - barH - 5, {
+        font: "sansBold",
+        size: 7.2,
+        color: COLORS.ink,
+        align: "center",
+      });
+    }
+    canvas.text(String(bucket.rating), cx, baseline + 15, {
+      font: "sansBold",
+      size: 6.8,
+      color: bucket.count ? COLORS.ink : COLORS.subtle,
+      align: "center",
+    });
+  });
+}
+
+interface BookRowContent {
+  title: string;
+  meta: string;
+  accent: Rgb;
+  right: { type: "rating"; rating: number } | { type: "percent"; progress: number } | { type: "muted"; text: string };
+}
+
+function bookRowLayout(title: string, width: number) {
+  const padX = 12;
+  const accentW = 8;
+  const rightW = 76;
+  const titleW = width - padX * 2 - accentW - rightW;
+  const titleFit = fitWrapped(title, "sansBold", titleW, 2, 9.8, 8.4);
+  const lineH = titleFit.size * 1.2;
+  const titleFirst = 14.5;
+  const metaBaseline = titleFirst + (titleFit.lines.length - 1) * lineH + 12;
+  const height = Math.max(39, metaBaseline + 8.5);
+  return { titleFit, lineH, titleFirst, metaBaseline, height, titleW };
+}
+
+function drawBookRow(
+  canvas: Canvas,
+  content: BookRowContent,
+  x: number,
+  y: number,
+  width: number,
+  layout: ReturnType<typeof bookRowLayout>,
+) {
+  canvas.roundRect(x, y, width, layout.height, 6, { fill: COLORS.card, stroke: COLORS.line, lineWidth: 0.8 });
+  const padX = 12;
+  canvas.rect(x + padX - 2, y + 10, 2.4, Math.max(8, layout.height - 20), content.accent);
+  const titleX = x + padX + 6;
+  layout.titleFit.lines.forEach((line, index) => {
+    canvas.text(line, titleX, y + layout.titleFirst + index * layout.lineH, {
+      font: "sansBold",
+      size: layout.titleFit.size,
+      color: COLORS.ink,
+    });
+  });
+  canvas.text(truncateText(content.meta, "sans", 8, layout.titleW), titleX, y + layout.metaBaseline, {
+    font: "sans",
+    size: 8,
+    color: COLORS.muted,
+  });
+  const rightX = x + width - padX;
+  if (content.right.type === "rating") {
+    const ratingText = `${content.right.rating}/10`;
+    const textW = measureText(ratingText, "sansBold", 9.4);
+    const startX = rightX - (8 + 4 + textW);
+    canvas.star(startX + 4, y + 15.5, 3.8, COLORS.gold);
+    canvas.text(ratingText, startX + 12, y + 19, { font: "sansBold", size: 9.4, color: COLORS.ink });
+  } else if (content.right.type === "percent") {
+    canvas.text(`${content.right.progress} %`, rightX, y + 18.5, {
+      font: "sansBold",
+      size: 9,
+      color: COLORS.droppedDark,
+      align: "right",
+    });
+    canvas.text("leído", rightX, y + 28.5, { font: "sans", size: 7, color: COLORS.subtle, align: "right" });
+  } else {
+    canvas.text(content.right.text, rightX, y + 18.5, {
+      font: "sans",
+      size: 7.8,
+      color: COLORS.subtle,
+      align: "right",
+    });
+  }
+}
+
+function readingRowContent(book: RecapPdfReadingItem, includeFinished: boolean): BookRowContent {
+  const parts: string[] = [book.author];
+  if (book.status === "dropped") {
+    const total = book.totalPages ? ` de ${formatNumber(book.totalPages)}` : "";
+    const progress = book.rating !== null && book.progress !== null ? ` (${book.progress} %)` : "";
+    parts.push(`Abandonado${progress} · ${formatNumber(book.pages)}${total} págs.`);
+  } else {
+    parts.push(book.totalPages ? `${formatNumber(book.pages)} págs.` : "sin páginas");
+  }
+  if (includeFinished && book.finished) parts.push(book.finished);
+  if (book.boty) parts.push("Libro del año");
+  if (book.favorite) parts.push("Favorito");
+  const accent = book.status === "dropped"
+    ? COLORS.dropped
+    : book.boty
+      ? COLORS.gold
+      : book.favorite
+        ? COLORS.coral
+        : COLORS.acidDark;
+  const right: BookRowContent["right"] = book.rating !== null
+    ? { type: "rating", rating: book.rating }
+    : book.status === "dropped" && book.progress !== null
+      ? { type: "percent", progress: book.progress }
+      : { type: "muted", text: "Sin nota" };
+  return { title: book.title, meta: parts.join(" · "), accent, right };
+}
+
+function ratingRowContent(book: RecapPdfRatingItem): BookRowContent {
+  const parts = [book.author];
+  if (book.finished) parts.push(book.finished);
+  if (book.pages) parts.push(`${formatNumber(book.pages)} págs.`);
+  if (book.boty) parts.push("Libro del año");
+  if (book.favorite) parts.push("Favorito");
+  const accent = book.rating >= 9 ? COLORS.gold : book.rating >= 7 ? COLORS.acidDark : COLORS.muted;
+  return { title: book.title, meta: parts.join(" · "), accent, right: { type: "rating", rating: book.rating } };
+}
+
+function ratingSummaryCards(ratings: RecapPdfRatings): RecapPdfStat[] {
+  return [
+    {
+      label: "Nota media",
+      value: ratings.average !== null ? averageLabel(ratings.average) : "—",
+      note: "sobre 10",
+    },
+    {
+      label: "Mejor nota",
+      value: ratings.best !== null ? String(ratings.best) : "—",
+      note: ratings.perfect > 0 ? plural(ratings.perfect, "libro con la máxima", "libros con la máxima") : "la más alta",
+    },
+    {
+      label: "Nota más baja",
+      value: ratings.worst !== null ? String(ratings.worst) : "—",
+      note: ratings.worst !== null ? "la más baja" : "sin notas distintas",
+    },
+    {
+      label: "Con 8 o más",
+      value: formatNumber(ratings.notable),
+      note: `de ${formatNumber(ratings.rated)} valorados`,
+    },
+  ];
+}
+
+function authorHeadingLayout(author: RecapPdfAuthor, width: number) {
+  const metaParts = [plural(author.count, "libro", "libros")];
+  if (author.averageRating !== null) metaParts.push(`media ${averageLabel(author.averageRating)}`);
+  const meta = metaParts.join(" · ");
+  const metaW = measureText(meta, "sansBold", 7.4);
+  const nameFit = fitWrapped(author.name, "serifBold", width - metaW - 28, 2, 12.5, 10);
+  const lineH = nameFit.size * 1.15;
+  const height = Math.max(23, nameFit.lines.length * lineH + 11);
+  return { meta, nameFit, lineH, height };
+}
+
+function drawAuthorHeading(
+  canvas: Canvas,
+  x: number,
+  y: number,
+  width: number,
+  layout: ReturnType<typeof authorHeadingLayout>,
+) {
+  canvas.rect(x, y + 2.5, 3, layout.height - 8, COLORS.acidDark);
+  layout.nameFit.lines.forEach((line, index) => {
+    canvas.text(line, x + 11, y + 12 + index * layout.lineH, {
+      font: "serifBold",
+      size: layout.nameFit.size,
+      color: COLORS.ink,
+    });
+  });
+  canvas.text(layout.meta, x + width, y + 12, {
+    font: "sansBold",
+    size: 7.4,
+    color: COLORS.muted,
+    align: "right",
+  });
+  canvas.line(x + 11, y + layout.height - 2, x + width, y + layout.height - 2, COLORS.line, 0.5);
+}
+
+function authorBookLayout(book: RecapPdfAuthorBook, width: number) {
+  const metaParts = [book.rating !== null ? `${book.rating}/10` : "Sin nota"];
+  if (book.finished) metaParts.push(book.finished);
+  const meta = metaParts.join(" · ");
+  const metaW = measureText(meta, "sans", 7.6);
+  const titleW = Math.max(90, width - 16 - metaW - 10);
+  const titleFit = fitWrapped(book.title, "sans", titleW, 2, 8.9, 8.2);
+  const lineH = titleFit.size * 1.25;
+  const height = Math.max(14.5, titleFit.lines.length * lineH + 3);
+  return { meta, titleFit, lineH, height };
+}
+
+function drawAuthorBook(
+  canvas: Canvas,
+  book: RecapPdfAuthorBook,
+  x: number,
+  y: number,
+  width: number,
+  layout: ReturnType<typeof authorBookLayout>,
+) {
+  canvas.circle(x + 4, y + 8, 1.4, { fill: book.rating !== null && book.rating >= 8 ? COLORS.acidDark : COLORS.subtle });
+  const firstBaseline = y + 9.5;
+  layout.titleFit.lines.forEach((line, index) => {
+    canvas.text(line, x + 12, firstBaseline + index * layout.lineH, {
+      font: "sans",
+      size: layout.titleFit.size,
+      color: COLORS.ink,
+    });
+  });
+  canvas.text(layout.meta, x + width, firstBaseline, {
+    font: "sans",
+    size: 7.6,
+    color: COLORS.subtle,
+    align: "right",
+  });
 }
 
 /* ---------- Filas de libros destacados ---------- */

@@ -87,5 +87,7 @@ export function runLibraryBackup(options: { trigger: BackupTrigger; force?: bool
 /** Estado para Estadísticas. Lanza si no se puede leer `backup_log` (¿falta la migración?). */
 export async function getLibraryBackupStatus(): Promise<BackupStatus> {
   const { config, missing } = readBackupConfig();
+  // Sin correo configurado no hace falta consultar Supabase (y así el modo local no muestra un error).
+  if (missing.length) return buildBackupStatus(null, config, missing);
   return buildBackupStatus(await getLastSuccessfulBackup(), config, missing);
 }
